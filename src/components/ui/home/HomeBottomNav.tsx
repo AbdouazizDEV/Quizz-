@@ -1,10 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Routes } from '@constants/Routes';
-import { Spacing } from '@constants/Spacing';
 
 interface HomeBottomNavProps {
   height: number;
@@ -16,8 +15,10 @@ interface NavItem {
   id: NavItemId;
   icon: keyof typeof Feather.glyphMap;
   label: string;
-  disabled?: boolean;
 }
+
+export const FLOATING_NAV_HEIGHT = 60;
+export const FLOATING_NAV_BOTTOM_GAP = 36;
 
 function resolveActiveNavId(pathname: string): NavItemId {
   if (pathname.includes('profile')) return 'profile';
@@ -27,11 +28,10 @@ function resolveActiveNavId(pathname: string): NavItemId {
   return 'home';
 }
 
-export function HomeBottomNav({ height }: HomeBottomNavProps) {
+export function HomeBottomNav({ height: _height }: HomeBottomNavProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const pathname = usePathname();
-
   const activeId = resolveActiveNavId(pathname);
 
   const items: NavItem[] = [
@@ -65,35 +65,21 @@ export function HomeBottomNav({ height }: HomeBottomNavProps) {
   };
 
   return (
-    <View style={[styles.bottomBar, { minHeight: height, paddingBottom: Math.max(10, insets.bottom) }]}>
-      <View style={styles.bottomBarRow}>
+    <View pointerEvents="box-none" style={[styles.dock, { bottom: FLOATING_NAV_BOTTOM_GAP + insets.bottom }]}>
+      <View style={styles.pill}>
         {items.map((item) => {
           const active = item.id === activeId;
-          const disabled = item.disabled === true;
           return (
             <Pressable
               key={item.id}
               accessibilityRole="button"
               accessibilityLabel={item.label}
-              accessibilityState={{ selected: active, disabled }}
-              disabled={disabled}
-              onPress={disabled ? undefined : () => onTabPress(item.id)}
-              style={[styles.bottomItem, disabled && styles.bottomItemDisabled]}
+              accessibilityState={{ selected: active }}
+              onPress={() => onTabPress(item.id)}
+              style={styles.item}
             >
-              <Feather
-                name={item.icon}
-                size={21}
-                color={disabled ? '#C5C7D0' : active ? '#212121' : '#8D8F9A'}
-              />
-              <Text
-                style={[
-                  styles.bottomLabel,
-                  active && !disabled && styles.bottomLabelActive,
-                  disabled && styles.bottomLabelDisabled,
-                ]}
-              >
-                {item.label}
-              </Text>
+              <Feather name={item.icon} size={22} color={active ? '#1A1A2E' : '#8D8F9A'} />
+              <View style={[styles.mark, active && styles.markOn]} />
             </Pressable>
           );
         })}
@@ -103,46 +89,43 @@ export function HomeBottomNav({ height }: HomeBottomNavProps) {
 }
 
 const styles = StyleSheet.create({
-  bottomBar: {
+  dock: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: -2,
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#F0F0F0',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingTop: 8,
   },
-  bottomBarRow: {
-    width: '100%',
-    maxWidth: Spacing.onboardingMaxWidth + 48,
-    paddingHorizontal: 10,
+  pill: {
+    width: 272,
+    maxWidth: '86%',
+    height: FLOATING_NAV_HEIGHT,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'flex-end',
+    paddingHorizontal: 8,
+    shadowColor: '#1A1A2E',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
-  bottomItem: {
+  item: {
     flex: 1,
-    minHeight: 52,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
   },
-  bottomLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#8D8F9A',
+  mark: {
+    width: 16,
+    height: 3,
+    borderRadius: 999,
+    backgroundColor: 'transparent',
   },
-  bottomLabelActive: {
-    color: '#212121',
-    fontWeight: '800',
-  },
-  bottomLabelDisabled: {
-    color: '#C5C7D0',
-  },
-  bottomItemDisabled: {
-    opacity: 0.72,
+  markOn: {
+    backgroundColor: '#F5A623',
   },
 });

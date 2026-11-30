@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,6 +20,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryExploreGridCard } from '@components/ui/categories/CategoryExploreGridCard';
+import { TimerFastIcon } from '@components/ui/icons/TimerFastIcon';
 import { HomeBottomNav } from '@components/ui/home/HomeBottomNav';
 import { StatisticsNavbar } from '@components/ui/statistics/StatisticsNavbar';
 import { Routes } from '@constants/Routes';
@@ -95,6 +97,14 @@ export default function TopCategoriesScreen() {
     [hasRegisteredAccount, router, token],
   );
 
+  const goExpress = useCallback(() => {
+    if (isVisitorSession({ token, hasRegisteredAccount })) {
+      router.push(Routes.LOGIN);
+      return;
+    }
+    router.push(Routes.EXPRESS);
+  }, [hasRegisteredAccount, router, token]);
+
   return (
     <View style={styles.root}>
       <LinearGradient colors={['#FFFFFF', '#F8F8F8']} style={StyleSheet.absoluteFillObject} />
@@ -126,11 +136,37 @@ export default function TopCategoriesScreen() {
         >
           <View style={[styles.inner, { width: contentWidth, maxWidth: contentWidth }]}>
             <StatisticsNavbar
-              title="Top catégories"
+              title="Jouer"
               fonts={fonts}
               onBack={onBack}
               rightAction={{ type: 'search', onPress: onSearch }}
             />
+
+            <Pressable
+              onPress={goExpress}
+              accessibilityRole="button"
+              accessibilityLabel="Quiz Express, entraînement 5 ou 10 questions"
+              style={({ pressed }) => [styles.expressBanner, pressed && styles.expressBannerPressed]}
+            >
+              <View style={styles.expressBannerIcon}>
+                <TimerFastIcon size={20} />
+              </View>
+              <View style={styles.expressBannerCopy}>
+                <Text style={[styles.expressKicker, fonts.semiBold && { fontFamily: fonts.semiBold }]}>
+                  Quiz Express
+                </Text>
+                <Text style={[styles.expressTitle, fonts.bold && { fontFamily: fonts.bold }]}>
+                  Entraînement 5 ou 10 questions
+                </Text>
+                <Text style={[styles.expressMeta, fonts.medium && { fontFamily: fonts.medium }]}>
+                  Résultat de session · hors classement Arena
+                </Text>
+              </View>
+            </Pressable>
+
+            <Text style={[styles.sectionTitle, fonts.bold && { fontFamily: fonts.bold }]}>
+              Top catégories
+            </Text>
 
             <View style={[styles.body, { gap: rowGap }]}>
               {rows.map((row, ri) => (
@@ -140,6 +176,7 @@ export default function TopCategoriesScreen() {
                       key={cat.id}
                       name={cat.name}
                       slug={cat.slug}
+                      coverUrl={cat.coverUrl}
                       width={cardW}
                       height={cardH}
                       onPress={() => goCategory(cat.slug, cat.name)}
@@ -166,6 +203,53 @@ const styles = StyleSheet.create({
   inner: {
     alignItems: 'flex-start',
     gap: 24,
+  },
+  expressBanner: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(26, 26, 46, 0.1)',
+    backgroundColor: 'rgba(255, 183, 3, 0.14)',
+  },
+  expressBannerPressed: {
+    backgroundColor: 'rgba(255, 183, 3, 0.22)',
+  },
+  expressBannerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 122, 26, 0.16)',
+  },
+  expressBannerCopy: { flex: 1, gap: 2 },
+  expressKicker: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#E85D04',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  expressTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1A1A2E',
+  },
+  expressMeta: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#212121',
+    alignSelf: 'flex-start',
   },
   body: {
     width: '100%',

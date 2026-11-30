@@ -296,7 +296,7 @@ export default function RegisterScreen() {
                   fontsLoaded ? { fontFamily: 'Nunito_700Bold' } : { fontWeight: '700' },
                 ]}
               >
-                Créer un compte ✏️
+                Créer un compte
               </Text>
               <Text
                 style={[
@@ -305,10 +305,10 @@ export default function RegisterScreen() {
                 ]}
               >
                 {showGoogle && usePasswordMode
-                  ? 'Inscrivez-vous avec Google ou avec e-mail et mot de passe.'
+                  ? 'Inscris-toi avec Google ou avec e-mail et mot de passe. Un formulaire complémentaire pourra suivre à la première connexion.'
                   : usePasswordMode
-                    ? 'Saisissez votre nom d’utilisateur, votre e-mail et un mot de passe.'
-                    : 'Saisissez votre nom d’utilisateur et votre e-mail. Vous validerez ensuite avec Face ID ou empreinte.'}
+                    ? 'Saisis ton nom d’utilisateur, ton e-mail et un mot de passe.'
+                    : 'Saisis ton nom d’utilisateur et ton e-mail. Tu valideras ensuite avec Face ID ou empreinte.'}
               </Text>
               {capabilityReady && passkeyAvailable ? (
                 <AuthMethodSwitch

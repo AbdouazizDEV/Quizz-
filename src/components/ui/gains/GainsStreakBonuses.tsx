@@ -44,6 +44,9 @@ export function GainsStreakBonuses({ streakDays }: GainsStreakBonusesProps) {
           );
         })}
       </View>
+      <Text style={styles.footnote}>
+        Les points bonus de série seront crédités bientôt — la série est déjà suivie.
+      </Text>
     </Animated.View>
   );
 }
@@ -85,4 +88,5 @@ const styles = StyleSheet.create({
   tierDaysOn: { color: '#212121' },
   tierBonus: { fontSize: 10, color: '#9E9E9E', textAlign: 'center', fontWeight: '600' },
   tierBonusOn: { color: '#C9A000' },
+  footnote: { fontSize: 11, color: '#9E9E9E', lineHeight: 15, fontWeight: '600' },
 });

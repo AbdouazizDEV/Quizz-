@@ -29,6 +29,7 @@ export class NestQuizSessionPersistence implements IQuizSessionPersistence {
     quizId: string;
     earnedPoints: number;
     answers: QuizAnswerRecord[];
+    kind?: 'standard' | 'express';
   }): Promise<{ ok: boolean; errorMessage?: string }> {
     if (!useAuthStore.getState().token?.trim()) {
       return { ok: false, errorMessage: 'Utilisateur non connecté (session invalide).' };
@@ -65,6 +66,7 @@ export class NestQuizSessionPersistence implements IQuizSessionPersistence {
     quizId: string;
     earnedPoints: number;
     answers: QuizAnswerRecord[];
+    kind?: 'standard' | 'express';
   }): Promise<{ ok: boolean; errorMessage?: string }> {
     try {
       await this.queueOffline(params);
@@ -81,17 +83,20 @@ export class NestQuizSessionPersistence implements IQuizSessionPersistence {
   private buildBody(params: {
     earnedPoints: number;
     answers: QuizAnswerRecord[];
+    kind?: 'standard' | 'express';
   }): QuizSessionCompleteBody {
     const answers = mapAnswers(params.answers);
+    const kind = params.kind === 'express' ? 'express' : 'standard';
     return answers.length > 0
-      ? { score: params.earnedPoints, answers }
-      : { score: params.earnedPoints };
+      ? { score: params.earnedPoints, answers, mode: 'scored', kind }
+      : { score: params.earnedPoints, mode: 'scored', kind };
   }
 
   private async persistOnline(params: {
     quizId: string;
     earnedPoints: number;
     answers: QuizAnswerRecord[];
+    kind?: 'standard' | 'express';
   }): Promise<{ ok: boolean; errorMessage?: string }> {
     const path = quizCompleteApiPath(params.quizId);
     const body = this.buildBody(params);
@@ -139,6 +144,7 @@ export class NestQuizSessionPersistence implements IQuizSessionPersistence {
     quizId: string;
     earnedPoints: number;
     answers: QuizAnswerRecord[];
+    kind?: 'standard' | 'express';
   }): Promise<void> {
     await enqueueApiMutation({
       method: 'POST',

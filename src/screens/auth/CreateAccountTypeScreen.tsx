@@ -1,6 +1,6 @@
 import { Nunito_400Regular, Nunito_700Bold, useFonts } from '@expo-google-fonts/nunito';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -52,6 +52,8 @@ const BOTTOM_BAR_MIN = 132;
 
 export default function CreateAccountTypeScreen() {
   const router = useRouter();
+  const pathname = usePathname();
+  const isCompleteFlow = pathname.includes('complete-account');
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const titleFontSize = windowWidth < 360 ? 24 : windowWidth < 400 ? 28 : 32;
@@ -62,6 +64,7 @@ export default function CreateAccountTypeScreen() {
   const setAccountTypeId = useOnboardingRegisterStore((s) => s.setAccountTypeId);
 
   const handleBack = () => {
+    if (isCompleteFlow) return;
     router.back();
   };
 
@@ -72,7 +75,7 @@ export default function CreateAccountTypeScreen() {
   const handleSelect = (id: string) => {
     setSelectedId(id);
     setAccountTypeId(id);
-    router.push(Routes.CREATE_ACCOUNT_WORKPLACE);
+    router.push(isCompleteFlow ? Routes.COMPLETE_ACCOUNT_WORKPLACE : Routes.CREATE_ACCOUNT_WORKPLACE);
   };
 
   return (
@@ -85,15 +88,19 @@ export default function CreateAccountTypeScreen() {
           {
             paddingTop: Spacing.lg + insets.top,
             paddingHorizontal: Spacing.screenHorizontal,
-            bottom: BOTTOM_BAR_MIN + insets.bottom,
+            bottom: (isCompleteFlow ? 24 : BOTTOM_BAR_MIN) + insets.bottom,
           },
         ]}
       >
         <View style={[styles.mainContent, onboardingColumn]}>
           <View style={styles.navbar}>
-            <Pressable onPress={handleBack} style={styles.backButton} hitSlop={8}>
-              <Feather name="arrow-left" size={22} color="#212121" />
-            </Pressable>
+            {isCompleteFlow ? (
+              <View style={styles.navRightSpacer} />
+            ) : (
+              <Pressable onPress={handleBack} style={styles.backButton} hitSlop={8}>
+                <Feather name="arrow-left" size={22} color="#212121" />
+              </Pressable>
+            )}
             <OnboardingProgressBar progress={1 / 3} />
             <View style={styles.navRightSpacer} />
           </View>
@@ -113,7 +120,7 @@ export default function CreateAccountTypeScreen() {
                     fontsLoaded ? { fontFamily: 'Nunito_700Bold' } : { fontWeight: '700' },
                   ]}
                 >
-                  Quel type de compte{'\n'}aimez-vous créer ? 👦
+                  Quel type de compte{'\n'}te correspond ?
                 </Text>
                 <Text
                   style={[
@@ -121,7 +128,9 @@ export default function CreateAccountTypeScreen() {
                     fontsLoaded ? { fontFamily: 'Nunito_400Regular' } : { fontWeight: '400' },
                   ]}
                 >
-                  Vous pouvez l&apos;ignorer si vous n&apos;êtes pas sûr.
+                  {isCompleteFlow
+                    ? 'Tu pourras le modifier plus tard dans tes paramètres.'
+                    : 'Personnel, prof, étudiant ou pro — tu pourras l’ajuster plus tard.'}
                 </Text>
               </View>
 
@@ -140,10 +149,12 @@ export default function CreateAccountTypeScreen() {
         </View>
       </View>
 
-      <OnboardingSkipBar
-        onSkip={handleSkip}
-        fontFamily={fontsLoaded ? 'Nunito_700Bold' : undefined}
-      />
+      {!isCompleteFlow ? (
+        <OnboardingSkipBar
+          onSkip={handleSkip}
+          fontFamily={fontsLoaded ? 'Nunito_700Bold' : undefined}
+        />
+      ) : null}
     </View>
   );
 }

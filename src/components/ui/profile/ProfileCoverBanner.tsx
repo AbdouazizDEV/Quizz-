@@ -7,9 +7,15 @@ import { ProfileTheme } from '@constants/profileTheme';
 interface ProfileCoverBannerProps {
   coverUri: string;
   onPressChangeCover: () => void;
+  /** Profil externe : pas de bouton caméra. */
+  editable?: boolean;
 }
 
-export function ProfileCoverBanner({ coverUri, onPressChangeCover }: ProfileCoverBannerProps) {
+export function ProfileCoverBanner({
+  coverUri,
+  onPressChangeCover,
+  editable = true,
+}: ProfileCoverBannerProps) {
   return (
     <View style={styles.wrap}>
       <ImageBackground source={{ uri: coverUri }} style={styles.image} imageStyle={styles.imageRadius}>
@@ -17,16 +23,18 @@ export function ProfileCoverBanner({ coverUri, onPressChangeCover }: ProfileCove
           colors={['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.25)']}
           style={StyleSheet.absoluteFill}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Modifier la photo de couverture"
-          onPress={onPressChangeCover}
-          style={styles.photoBtn}
-        >
-          <View style={styles.photoBtnInner}>
-            <Feather name="camera" size={20} color={ProfileTheme.white} />
-          </View>
-        </Pressable>
+        {editable ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Modifier la photo de couverture"
+            onPress={onPressChangeCover}
+            style={styles.photoBtn}
+          >
+            <View style={styles.photoBtnInner}>
+              <Feather name="camera" size={20} color={ProfileTheme.white} />
+            </View>
+          </Pressable>
+        ) : null}
       </ImageBackground>
     </View>
   );

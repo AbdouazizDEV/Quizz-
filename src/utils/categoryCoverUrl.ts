@@ -1,5 +1,5 @@
 /**
- * Visuels de couverture par slug (Unsplash) — la table `categories` n’a pas encore `cover_url`.
+ * Visuels de couverture par slug (Unsplash) — fallback si `categories.cover_url` est vide.
  * Déterministe pour le même slug partout (accueil, grille, détail).
  */
 const SLUG_TO_COVER: Record<string, string> = {
@@ -7,6 +7,8 @@ const SLUG_TO_COVER: Record<string, string> = {
     'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=800&q=80',
   sciences: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=800&q=80',
   'sciences-technologie':
+    'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=800&q=80',
+  'sciences-technology':
     'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=800&q=80',
   education: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&q=80',
   games: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?w=800&q=80',
@@ -30,7 +32,9 @@ const SLUG_TO_COVER: Record<string, string> = {
 const DEFAULT_COVER =
   'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800&q=80';
 
-export function getCategoryCoverUrl(slug: string): string {
+export function getCategoryCoverUrl(slug: string, coverUrl?: string | null): string {
+  const fromBo = coverUrl?.trim();
+  if (fromBo) return fromBo;
   const key = slug.trim().toLowerCase();
   return SLUG_TO_COVER[key] ?? DEFAULT_COVER;
 }

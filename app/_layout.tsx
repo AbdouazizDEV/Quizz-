@@ -14,6 +14,7 @@ import { OfflineProvider } from '@providers/OfflineProvider';
 import { OfflineSyncBridge } from '@providers/OfflineSyncBridge';
 import { AuthSessionRefreshBridge } from '@providers/AuthSessionRefreshBridge';
 import { FriendDeepLinkBridge } from '@providers/FriendDeepLinkBridge';
+import { ProfileCompletionGate } from '@components/auth/ProfileCompletionGate';
 import { OfflineBanner } from '@components/ui/common/OfflineBanner';
 
 export default function RootLayout() {
@@ -31,7 +32,9 @@ export default function RootLayout() {
               <AuthSessionRefreshBridge />
               <FriendDeepLinkBridge />
               <OfflineBanner />
-              <Stack screenOptions={{ headerShown: false }} />
+              <ProfileCompletionGate>
+                <Stack screenOptions={{ headerShown: false }} />
+              </ProfileCompletionGate>
             </AppErrorProvider>
           </OfflineProvider>
         </AppQueryProvider>

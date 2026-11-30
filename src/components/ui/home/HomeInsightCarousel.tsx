@@ -1,5 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+
+import { bodyText, titleText } from '@constants/appText';
+
+import { HomeSnapCarousel } from './HomeSnapCarousel';
 
 export interface HomeInsightItem {
   id: string;
@@ -27,40 +31,31 @@ export function HomeInsightCarousel({
 }: HomeInsightCarouselProps) {
   if (loading) {
     return (
-      <View style={styles.loadingWrap}>
-        <ActivityIndicator color="#B88700" />
+      <View style={styles.section}>
+        <View style={[styles.skeleton, { marginHorizontal: 12, width: Math.max(0, contentWidth - 24) }]} />
       </View>
     );
   }
 
-  if (insights.length === 0) {
+  if (insights.length === 0 || contentWidth <= 0) {
     return null;
   }
 
   return (
     <View style={styles.section}>
-      <FlatList
-        ref={carouselRef}
-        horizontal
-        pagingEnabled
+      <HomeSnapCarousel
         data={insights}
+        pageWidth={contentWidth}
+        activeIndex={activeIndex}
+        onChangeIndex={onChangeIndex}
+        listRef={carouselRef}
         keyExtractor={(item) => item.id}
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(event) => {
-          const idx = Math.round(event.nativeEvent.contentOffset.x / contentWidth);
-          onChangeIndex(Math.max(0, Math.min(idx, insights.length - 1)));
-        }}
-        getItemLayout={(_, index) => ({
-          index,
-          length: contentWidth,
-          offset: contentWidth * index,
-        })}
-        renderItem={({ item }) => (
-          <LinearGradient colors={item.gradient} style={[styles.insightCard, { width: contentWidth }]}>
+        renderCard={(item) => (
+          <LinearGradient colors={item.gradient} style={styles.insightCard}>
             <Text style={styles.insightTag} numberOfLines={1}>
               {item.tag}
             </Text>
-            <Text style={styles.insightBody} numberOfLines={3}>
+            <Text style={styles.insightBody} numberOfLines={5}>
               {item.body}
             </Text>
           </LinearGradient>
@@ -76,34 +71,37 @@ export function HomeInsightCarousel({
 }
 
 const styles = StyleSheet.create({
-  section: {
-    gap: 8,
-  },
-  loadingWrap: {
-    minHeight: 88,
-    alignItems: 'center',
-    justifyContent: 'center',
+  section: { gap: 10 },
+  skeleton: {
+    height: 148,
+    borderRadius: 18,
+    backgroundColor: '#F3F4F6',
   },
   insightCard: {
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 6,
-    minHeight: 88,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 8,
+    minHeight: 148,
     justifyContent: 'center',
+    shadowColor: '#1A1A2E',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
   insightTag: {
     color: '#6B7280',
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 11,
+    ...titleText,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
   insightBody: {
-    color: '#212121',
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '600',
+    color: '#1A1A2E',
+    fontSize: 15,
+    lineHeight: 22,
+    ...bodyText,
   },
   dotsRow: {
     flexDirection: 'row',
@@ -112,13 +110,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dot: {
-    width: 7,
-    height: 7,
+    width: 8,
+    height: 8,
     borderRadius: 999,
     backgroundColor: '#D1D5DB',
   },
   dotActive: {
-    width: 16,
+    width: 18,
     backgroundColor: 'rgba(255, 215, 0, 0.87)',
   },
 });

@@ -29,10 +29,11 @@ export class ApiPersonalInfoProvider implements IPersonalInfoPort {
     );
 
     if (data.user) {
-      const merged: AuthMeResponse = {
+      const merged = {
         user: data.user,
         profile: data.profile ?? null,
-      };
+        profile_complete: true,
+      } as AuthMeResponse & { profile_complete: boolean };
       await setAuthMeCache(merged);
       return mapAuthMeToPersonalInfoForm(merged);
     }

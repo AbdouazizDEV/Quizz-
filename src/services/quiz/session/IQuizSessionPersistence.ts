@@ -7,5 +7,7 @@ export interface IQuizSessionPersistence {
     /** Points gagnés pendant le quiz (hors bonus de fin — géré côté trigger). */
     earnedPoints: number;
     answers: QuizAnswerRecord[];
+    /** Session Express : score de session uniquement, hors classement Arena. */
+    kind?: 'standard' | 'express';
   }): Promise<{ ok: boolean; errorMessage?: string }>;
 }

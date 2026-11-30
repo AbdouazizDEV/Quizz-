@@ -36,16 +36,27 @@ import { useQuizPlaySessionStore } from '@stores/quizPlaySessionStore';
 export default function QuizCongratsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { quizId: idParam, duelId: duelParam, challengeId: challengeParam, competitionId: competitionParam } =
-    useLocalSearchParams<{
-      quizId: string | string[];
-      duelId?: string | string[];
-      challengeId?: string | string[];
-      competitionId?: string | string[];
-    }>();
+  const {
+    quizId: idParam,
+    duelId: duelParam,
+    challengeId: challengeParam,
+    competitionId: competitionParam,
+    express: expressParam,
+  } = useLocalSearchParams<{
+    quizId: string | string[];
+    duelId?: string | string[];
+    challengeId?: string | string[];
+    competitionId?: string | string[];
+    express?: string | string[];
+  }>();
   const quizId = typeof idParam === 'string' ? idParam : idParam?.[0];
   const duelId =
     typeof duelParam === 'string' ? duelParam : Array.isArray(duelParam) ? duelParam[0] : undefined;
+  const expressFromParams =
+    (typeof expressParam === 'string' ? expressParam : Array.isArray(expressParam) ? expressParam[0] : undefined) ===
+    '1';
+  const isExpressFromStore = useQuizPlaySessionStore((s) => s.isExpress);
+  const isExpress = isExpressFromStore || expressFromParams;
   const challengeIdFromStore = useQuizPlaySessionStore((s) => s.challengeId);
   const challengeId =
     challengeIdFromStore ??
@@ -105,7 +116,7 @@ export default function QuizCongratsScreen() {
   }, [correctCount, total]);
 
   useEffect(() => {
-    if (!quizId) {
+    if (!quizId || isExpress) {
       setLeaderboard([]);
       setLeaderboardLoading(false);
       return;
@@ -123,7 +134,7 @@ export default function QuizCongratsScreen() {
     return () => {
       cancelled = true;
     };
-  }, [quizId]);
+  }, [quizId, isExpress]);
 
   const goCategory = useCallback(() => {
     reset();
@@ -139,12 +150,16 @@ export default function QuizCongratsScreen() {
       router.replace(DefisRoutes.challengeDetail(challengeId));
       return;
     }
+    if (isExpress) {
+      router.replace(Routes.EXPRESS);
+      return;
+    }
     if (categorySlug) {
       router.dismissTo(`${Routes.CATEGORIES}/${encodeURIComponent(categorySlug)}`);
       return;
     }
     router.dismissTo(Routes.HOME);
-  }, [categorySlug, challengeId, competitionId, duelId, reset, router]);
+  }, [categorySlug, challengeId, competitionId, duelId, isExpress, reset, router]);
 
   const shareInput = useMemo(
     () =>
@@ -204,22 +219,30 @@ export default function QuizCongratsScreen() {
           ) : null}
         </View>
 
-        <Text style={[styles.sectionTitle, fonts.bold && { fontFamily: fonts.bold }]}>
-          Classement sur ce quiz
-        </Text>
-        <View style={[styles.list, { width: contentWidth }]}>
-          {leaderboardLoading ? (
-            <ActivityIndicator style={styles.listLoader} color="#1F2261" />
-          ) : leaderboard.length === 0 ? (
-            <Text style={[styles.listEmpty, fonts.medium && { fontFamily: fonts.medium }]}>
-              Aucun classement pour l’instant — sois le premier à terminer ce quiz !
+        {isExpress ? (
+          <Text style={[styles.listEmpty, fonts.medium && { fontFamily: fonts.medium }, { width: contentWidth }]}>
+            Résultat de session uniquement. Aucun point au classement, hors qualification Arena.
+          </Text>
+        ) : (
+          <>
+            <Text style={[styles.sectionTitle, fonts.bold && { fontFamily: fonts.bold }]}>
+              Classement sur ce quiz
             </Text>
-          ) : (
-            leaderboard.map((row) => (
-              <QuizCongratsLeaderboardRow key={row.userId} entry={row} fonts={fonts} />
-            ))
-          )}
-        </View>
+            <View style={[styles.list, { width: contentWidth }]}>
+              {leaderboardLoading ? (
+                <ActivityIndicator style={styles.listLoader} color="#1F2261" />
+              ) : leaderboard.length === 0 ? (
+                <Text style={[styles.listEmpty, fonts.medium && { fontFamily: fonts.medium }]}>
+                  Aucun classement pour l’instant — sois le premier à terminer ce quiz !
+                </Text>
+              ) : (
+                leaderboard.map((row) => (
+                  <QuizCongratsLeaderboardRow key={row.userId} entry={row} fonts={fonts} />
+                ))
+              )}
+            </View>
+          </>
+        )}
 
         <View style={[styles.actions, { width: contentWidth }]}>
           {duelId ? (
@@ -230,18 +253,20 @@ export default function QuizCongratsScreen() {
               </Text>
             </Pressable>
           ) : null}
-          <Pressable
-            style={styles.actionBtn}
-            onPress={() => shareInput && setShareSheetVisible(true)}
-            disabled={!shareInput}
-          >
-            <Feather name="share-2" size={20} color="#1F2261" />
-            <Text style={[styles.actionTxt, fonts.semiBold && { fontFamily: fonts.semiBold }]}>Partager</Text>
-          </Pressable>
+          {!isExpress ? (
+            <Pressable
+              style={styles.actionBtn}
+              onPress={() => shareInput && setShareSheetVisible(true)}
+              disabled={!shareInput}
+            >
+              <Feather name="share-2" size={20} color="#1F2261" />
+              <Text style={[styles.actionTxt, fonts.semiBold && { fontFamily: fonts.semiBold }]}>Partager</Text>
+            </Pressable>
+          ) : null}
           <Pressable style={styles.actionBtn} onPress={goCategory}>
-            <Feather name="list" size={20} color="#1F2261" />
+            <Feather name={isExpress ? 'zap' : 'list'} size={20} color="#1F2261" />
             <Text style={[styles.actionTxt, fonts.semiBold && { fontFamily: fonts.semiBold }]}>
-              Mes quiz
+              {isExpress ? 'Nouvelle session' : 'Mes quiz'}
             </Text>
           </Pressable>
         </View>

@@ -17,17 +17,17 @@ import type { WalkthroughSlide } from '../../types/walkthrough.types';
 const SLIDES: WalkthroughSlide[] = [
   {
     id: 'slide-1',
-    title: 'Créez, partagez et jouez à des quiz quand et où vous le souhaitez',
+    title: 'Crée, partage et joue à des quiz quand tu veux',
     image: require('../../../assets/icons/image1.png'),
   },
   {
     id: 'slide-2',
-    title: 'Trouvez des quiz amusants et intéressants pour améliorer vos connaissances',
+    title: 'Explore des catégories variées pour progresser à ton rythme',
     image: require('../../../assets/icons/image2.png'),
   },
   {
     id: 'slide-3',
-    title: 'Jouez et relevez des défis de quiz avec vos amis.',
+    title: 'Défie tes amis, grimpe au classement et vise les gains',
     image: require('../../../assets/icons/image3.png'),
   },
 ];

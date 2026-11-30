@@ -5,7 +5,7 @@ import {
   useFonts,
 } from '@expo-google-fonts/nunito';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -28,6 +28,8 @@ import {
 import { OnboardingInternationalPhoneField } from '@components/ui/onboarding/OnboardingInternationalPhoneField';
 import { OnboardingProgressBar } from '@components/ui/onboarding/OnboardingProgressBar';
 import { Routes } from '@constants/Routes';
+import { getAuthMeFromStore, invalidateAuthMeCache } from '@services/auth/authMeRepository';
+import { ApiPersonalInfoProvider } from '@services/personalInfo/ApiPersonalInfoProvider';
 import { useOnboardingRegisterStore } from '@stores/onboardingRegisterStore';
 
 function computeAge(birth: Date): number {
@@ -40,10 +42,29 @@ function computeAge(birth: Date): number {
   return Math.max(0, age);
 }
 
+function countryDialDigits(country: ICountry): string {
+  const root = (country.idd?.root ?? '').replace(/\D/g, '');
+  const suffix = country.idd?.suffixes?.[0] ?? '';
+  return `${root}${suffix}`;
+}
+
+/** Construit un E.164 à partir de l’indicatif pays + numéro national (ou retourne un + déjà présent). */
+function toE164(dialDigits: string, national: string): string {
+  const trimmed = national.trim();
+  if (trimmed.startsWith('+')) {
+    return `+${trimmed.replace(/\D/g, '')}`;
+  }
+  const digits = national.replace(/\D/g, '').replace(/^0+/, '');
+  if (!digits) return '';
+  return `+${dialDigits}${digits}`;
+}
+
 const BOTTOM_BAR_MIN = 118;
 
 export default function CreateAccountProfileScreen() {
   const router = useRouter();
+  const pathname = usePathname();
+  const isCompleteFlow = pathname.includes('complete-account');
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const titleFontSize = windowWidth < 360 ? 26 : 32;
@@ -53,9 +74,17 @@ export default function CreateAccountProfileScreen() {
     Nunito_600SemiBold,
   });
 
-  const [fullName, setFullName] = useState('');
+  const me = getAuthMeFromStore();
+  const seedName =
+    me?.profile?.full_name?.trim() ||
+    (typeof me?.user?.user_metadata?.full_name === 'string'
+      ? me.user.user_metadata.full_name.trim()
+      : '');
+
+  const [fullName, setFullName] = useState(seedName);
   const [birthDate, setBirthDate] = useState<Date | null>(null);
   const [gender, setGender] = useState<OnboardingGender | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const initialCountry = useMemo(() => {
     const c = getCountryByCca2('SN') ?? getCountryByCca2('FR') ?? getCountryByCca2('US');
@@ -68,14 +97,18 @@ export default function CreateAccountProfileScreen() {
   const [selectedCountry, setSelectedCountry] = useState<ICountry>(initialCountry);
   const [phoneValue, setPhoneValue] = useState('');
   const setProfile = useOnboardingRegisterStore((s) => s.setProfile);
+  const accountTypeId = useOnboardingRegisterStore((s) => s.accountTypeId);
+  const workplaceId = useOnboardingRegisterStore((s) => s.workplaceId);
+  const clearOnboarding = useOnboardingRegisterStore((s) => s.clear);
 
   const ageLabel = useMemo(() => (birthDate ? String(computeAge(birthDate)) : ''), [birthDate]);
 
   const handleBack = () => {
-    router.back();
+    router.replace(isCompleteFlow ? Routes.COMPLETE_ACCOUNT_WORKPLACE : Routes.CREATE_ACCOUNT_WORKPLACE);
   };
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
+    if (submitting) return;
     if (!birthDate) {
       Alert.alert('Profil incomplet', 'Indiquez votre date de naissance.');
       return;
@@ -84,7 +117,8 @@ export default function CreateAccountProfileScreen() {
     const m = String(birthDate.getMonth() + 1).padStart(2, '0');
     const d = String(birthDate.getDate()).padStart(2, '0');
     const birthDateIso = `${y}-${m}-${d}`;
-    const phoneE164 = phoneValue.replace(/\s/g, '');
+    const phoneE164 =
+      toE164(countryDialDigits(selectedCountry), phoneValue) || phoneValue.replace(/\s/g, '');
     if (!fullName.trim() || !phoneE164) {
       Alert.alert('Profil incomplet', 'Indiquez au minimum votre nom et votre numéro de téléphone.');
       return;
@@ -93,6 +127,36 @@ export default function CreateAccountProfileScreen() {
       Alert.alert('Profil incomplet', 'Indiquez votre genre pour personnaliser votre avatar.');
       return;
     }
+
+    if (isCompleteFlow) {
+      if (!accountTypeId || !workplaceId) {
+        router.replace(Routes.COMPLETE_ACCOUNT_TYPE);
+        return;
+      }
+      setSubmitting(true);
+      try {
+        await new ApiPersonalInfoProvider().save({
+          full_name: fullName.trim(),
+          account_type_slug: accountTypeId,
+          workplace_slug: workplaceId,
+          birth_date: birthDateIso,
+          country_code: selectedCountry.cca2,
+          phone: phoneE164,
+          gender,
+        });
+        await invalidateAuthMeCache();
+        router.replace(Routes.HOME);
+        clearOnboarding();
+      } catch (error) {
+        Alert.alert(
+          'Enregistrement impossible',
+          error instanceof Error ? error.message : 'Réessayez dans un instant.',
+        );
+        setSubmitting(false);
+      }
+      return;
+    }
+
     setProfile({
       fullName: fullName.trim(),
       birthDateIso,
@@ -135,7 +199,7 @@ export default function CreateAccountProfileScreen() {
                   fontsLoaded ? { fontFamily: 'Nunito_700Bold' } : { fontWeight: '700' },
                 ]}
               >
-                Créer un compte ✏️
+                {isCompleteFlow ? 'Compléter mon profil' : 'Créer un compte'}
               </Text>
               <Text
                 style={[
@@ -143,8 +207,9 @@ export default function CreateAccountProfileScreen() {
                   fontsLoaded ? { fontFamily: 'Nunito_400Regular' } : { fontWeight: '400' },
                 ]}
               >
-                Veuillez compléter votre profil. Ne vous inquiétez pas, vos données resteront
-                privées et vous seul pourrez les voir.
+                {isCompleteFlow
+                  ? 'Bienvenue sur Quizz+. Ajoute les infos complémentaires pour finaliser ton compte.'
+                  : 'Complète ton profil. Ces infos restent privées et personnalisent ton expérience.'}
               </Text>
             </View>
 

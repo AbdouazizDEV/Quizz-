@@ -129,6 +129,10 @@ export default function ProfileScreen() {
     setAvatarSheetVisible(true);
   }, [isExternalProfile, viewedUserId, showAppError]);
 
+  const onCarnet = useCallback(() => {
+    router.push(Routes.CARNET);
+  }, [router]);
+
   const onSettings = useCallback(() => {
     router.push(Routes.SETTINGS);
   }, [router]);
@@ -259,6 +263,7 @@ export default function ProfileScreen() {
                 title="Profil"
                 fonts={fonts}
                 actions={{
+                  onCarnet,
                   onSettings,
                   onDirectMessages,
                   onActivity,
@@ -276,6 +281,7 @@ export default function ProfileScreen() {
                 fonts={fonts}
                 onEditProfile={onEditProfile}
                 onPressChangeCover={() => setCoverModalVisible(true)}
+                coverEditable={!isExternalProfile}
                 identityActionLabel={identityActionVm.label}
                 identityActionVariant={identityActionVm.variant}
                 identityActionDisabled={identityActionVm.disabled}

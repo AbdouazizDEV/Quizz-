@@ -28,6 +28,7 @@ interface NestCategoryItem {
   slug: string;
   icon?: string | null;
   color?: string | null;
+  cover_url?: string | null;
   quiz_count?: number;
 }
 
@@ -61,6 +62,7 @@ function mapNestCategory(row: NestCategoryItem): CategoryExploreItem {
     slug: row.slug,
     icon: row.icon ?? null,
     color: row.color ?? null,
+    coverUrl: row.cover_url?.trim() || null,
     quizCount: Number.isFinite(row.quiz_count) ? Number(row.quiz_count) : 0,
   };
 }

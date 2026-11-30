@@ -43,7 +43,7 @@ import { getAuthMeFromStore } from '@services/auth/authMeRepository';
 import { loginGateway } from '@services/auth/loginGatewayInstance';
 import { toFrenchPasskeyError } from '@services/auth/passkeyAuthService';
 import { loginWithPassword } from '@services/auth/passwordAuthService';
-import { resolvePostLoginHref } from '@utils/postLoginRedirect';
+import { resolvePostAuthHref } from '@utils/postAuthRedirect';
 
 const FOOTER_BAR_HEIGHT = 118;
 const CONTENT_GAP = 28;
@@ -52,7 +52,6 @@ const FORM_GAP = 32;
 export default function LoginScreen() {
   const router = useRouter();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string | string[] }>();
-  const postLoginHref = resolvePostLoginHref(returnTo);
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
@@ -120,9 +119,9 @@ export default function LoginScreen() {
         await signOutAndSyncStore();
         throw new Error('Profil introuvable après connexion.');
       }
-      router.replace(postLoginHref);
+      router.replace(resolvePostAuthHref(getAuthMeFromStore(), returnTo));
     },
-    [postLoginHref, router],
+    [returnTo, router],
   );
 
   const onSubmit = useCallback(async () => {

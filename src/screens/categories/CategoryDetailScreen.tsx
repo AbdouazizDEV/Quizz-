@@ -70,7 +70,7 @@ export default function CategoryDetailScreen() {
     }, [refetch]),
   );
 
-  const coverUri = useMemo(() => (slug ? getCategoryCoverUrl(slug) : ''), [slug]);
+  const coverUri = useMemo(() => (slug ? getCategoryCoverUrl(slug, data?.category.coverUrl) : ''), [slug, data?.category.coverUrl]);
 
   const onBack = useCallback(() => {
     if (router.canGoBack()) {

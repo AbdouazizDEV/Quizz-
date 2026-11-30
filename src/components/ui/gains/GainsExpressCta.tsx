@@ -10,6 +10,8 @@ import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 
+import { TimerFastIcon } from '@components/ui/icons/TimerFastIcon';
+
 interface GainsExpressCtaProps {
   onPress: () => void;
 }
@@ -35,11 +37,11 @@ export function GainsExpressCta({ onPress }: GainsExpressCtaProps) {
       <Pressable onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.92 }}>
         <LinearGradient colors={['#FFB703', '#F5A623']} style={styles.card}>
           <View style={styles.iconWrap}>
-            <Feather name="zap" size={22} color="#1F2347" />
+            <TimerFastIcon size={22} color="#1F2347" animated={false} />
           </View>
           <View style={styles.textCol}>
             <Text style={styles.title}>Quiz Express</Text>
-            <Text style={styles.sub}>Joue vite, gagne des points maintenant</Text>
+            <Text style={styles.sub}>5 ou 10 questions, entraînement rapide</Text>
           </View>
           <Feather name="arrow-right" size={20} color="#1F2347" />
         </LinearGradient>

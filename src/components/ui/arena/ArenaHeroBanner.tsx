@@ -2,14 +2,20 @@ import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { Colors } from '@constants/Colors';
-import { formatArenaDateTime } from '@utils/arenaDisplay';
+import type { ArenaPageContent } from '@app-types/arena.types';
+import { FALLBACK_ARENA_PAGE_CONTENT, formatArenaDateTime } from '@utils/arenaDisplay';
 
 interface ArenaHeroBannerProps {
   premiumExpiresAt: string;
   timezone: string;
+  content?: ArenaPageContent;
 }
 
-export function ArenaHeroBanner({ premiumExpiresAt, timezone }: ArenaHeroBannerProps) {
+export function ArenaHeroBanner({
+  premiumExpiresAt,
+  timezone,
+  content = FALLBACK_ARENA_PAGE_CONTENT,
+}: ArenaHeroBannerProps) {
   const premiumUntil = formatArenaDateTime(premiumExpiresAt, timezone);
 
   return (
@@ -20,9 +26,9 @@ export function ArenaHeroBanner({ premiumExpiresAt, timezone }: ArenaHeroBannerP
       style={styles.hero}
     >
       <View style={styles.badgeRow}>
-        <Text style={styles.badge}>Arena 2026</Text>
+        <Text style={styles.badge}>{content.hero_title}</Text>
       </View>
-      <Text style={styles.title}>Compétition nationale</Text>
+      <Text style={styles.title}>{content.hero_badge}</Text>
       <Text style={styles.lead}>
         L’accès au jeu reste gratuit. Le premium Arena s’active à l’inscription et court jusqu’au{' '}
         {premiumUntil} ({timezone}).

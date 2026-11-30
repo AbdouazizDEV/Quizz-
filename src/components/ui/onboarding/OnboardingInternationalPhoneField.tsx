@@ -46,7 +46,6 @@ export function OnboardingInternationalPhoneField({
             input: styles.phoneInput,
             callingCode: styles.callingCode,
             divider: styles.divider,
-            placeholder: styles.phonePlaceholder,
           }}
           placeholder={placeholder}
         />
@@ -97,9 +96,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: '700',
     color: '#212121',
-  },
-  phonePlaceholder: {
-    color: '#9CA3AF',
   },
   underline: {
     width: '100%',

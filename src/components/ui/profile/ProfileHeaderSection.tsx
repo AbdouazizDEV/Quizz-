@@ -22,6 +22,7 @@ interface ProfileHeaderSectionProps {
   fonts: ProfileFontFamilies;
   onEditProfile: () => void;
   onPressChangeCover: () => void;
+  coverEditable?: boolean;
   identityActionLabel?: string;
   identityActionVariant?: 'primary' | 'pending' | 'friend';
   identityActionDisabled?: boolean;
@@ -48,6 +49,7 @@ export function ProfileHeaderSection({
   fonts,
   onEditProfile,
   onPressChangeCover,
+  coverEditable = true,
   identityActionLabel,
   identityActionVariant,
   identityActionDisabled,
@@ -67,7 +69,11 @@ export function ProfileHeaderSection({
 
   return (
     <View style={styles.headerBlock}>
-      <ProfileCoverBanner coverUri={coverUri} onPressChangeCover={onPressChangeCover} />
+      <ProfileCoverBanner
+        coverUri={coverUri}
+        onPressChangeCover={onPressChangeCover}
+        editable={coverEditable}
+      />
       <View style={styles.inner}>
         <ProfileIdentityRow
           displayName={displayName}

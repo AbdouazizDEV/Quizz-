@@ -21,10 +21,17 @@ interface HomeActionTileCardProps {
   tile: HomeActionTileDefinition;
   index?: number;
   badgePulse?: boolean;
+  badgeLabel?: string;
   onPress?: () => void;
 }
 
-export function HomeActionTileCard({ tile, index = 0, badgePulse = false, onPress }: HomeActionTileCardProps) {
+export function HomeActionTileCard({
+  tile,
+  index = 0,
+  badgePulse = false,
+  badgeLabel,
+  onPress,
+}: HomeActionTileCardProps) {
   const scale = useSharedValue(1);
   const badgeOpacity = useSharedValue(1);
 
@@ -52,7 +59,9 @@ export function HomeActionTileCard({ tile, index = 0, badgePulse = false, onPres
     <AnimatedPressable
       entering={FadeInDown.delay(index * 100).duration(400)}
       accessibilityRole="button"
-      accessibilityLabel={tile.title}
+      accessibilityLabel={
+        badgeLabel && tile.id !== 'duel' ? `${tile.title}, ${badgeLabel}` : tile.title
+      }
       onPress={onPress}
       onPressIn={() => {
         scale.value = withTiming(0.96, { duration: 100 });
@@ -65,11 +74,15 @@ export function HomeActionTileCard({ tile, index = 0, badgePulse = false, onPres
       <View style={styles.iconWrap}>
         <Feather name={tile.icon} size={20} color={COLORS.primary} />
       </View>
-      <Text style={styles.title} numberOfLines={1}>
+      <Text style={styles.title} numberOfLines={2}>
         {tile.title}
       </Text>
       <Animated.View style={badgeAnimatedStyle}>
-        <StatusBadge status={tile.badgeVariant} label={tile.badge} pulse={badgePulse} />
+        <StatusBadge
+          status={tile.badgeVariant}
+          label={badgeLabel ?? tile.badge}
+          pulse={badgePulse}
+        />
       </Animated.View>
     </AnimatedPressable>
   );

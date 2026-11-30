@@ -8,6 +8,9 @@ export const Routes = {
   CREATE_ACCOUNT_TYPE: '/(auth)/create-account-type',
   CREATE_ACCOUNT_WORKPLACE: '/(auth)/create-account-workplace',
   CREATE_ACCOUNT_PROFILE: '/(auth)/create-account-profile',
+  COMPLETE_ACCOUNT_TYPE: '/complete-account-type',
+  COMPLETE_ACCOUNT_WORKPLACE: '/complete-account-workplace',
+  COMPLETE_ACCOUNT_PROFILE: '/complete-account-profile',
   REGISTER: '/(auth)/register',
   /** Retour après clic sur le lien de confirmation (deep link quizzplus://auth/callback). */
   AUTH_EMAIL_CALLBACK: '/auth/callback',
@@ -15,6 +18,8 @@ export const Routes = {
   DEFIS: '/(tabs)/defis',
   /** Liste des catégories (grille). */
   CATEGORIES: '/categories',
+  /** Quiz Express — entraînement 5 ou 10 questions. */
+  EXPRESS: '/express',
   SCOREBOARD: '/scoreboard',
   PLAYERS: '/players',
   PROFILE: '/(tabs)/profile',
@@ -46,6 +51,18 @@ export const Routes = {
   PREMIUM_PAYMENT: '/premium/payment',
   PREMIUM_SUCCESS: '/premium/success',
 } as const;
+
+export function buildArenaMissionLiveHref(universe: string): string {
+  return `/arena/missions/${encodeURIComponent(universe)}/live`;
+}
+
+export function buildArenaMissionPlayHref(universe: string): string {
+  return `/arena/missions/${encodeURIComponent(universe)}/play`;
+}
+
+export function buildArenaBracketLiveHref(code: string): string {
+  return `/arena/bracket/${encodeURIComponent(code)}/live`;
+}
 
 export function buildUserProfileHref(userId: string): string {
   return `/users/${encodeURIComponent(userId)}`;
