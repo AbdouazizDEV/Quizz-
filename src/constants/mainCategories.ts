@@ -24,7 +24,7 @@ export const MAIN_CATEGORY_DEFINITIONS: MainCategoryDefinition[] = [
     slug: 'histoire-societe',
     icon: 'globe',
     color: '#4CAF50',
-    sourceSlugs: ['history', 'histoire', 'politics', 'politique', 'societe', 'society'],
+    sourceSlugs: ['histoire-societe', 'history', 'histoire', 'politics', 'politique', 'societe', 'society'],
   },
   {
     id: 'main-geographie',
@@ -37,10 +37,18 @@ export const MAIN_CATEGORY_DEFINITIONS: MainCategoryDefinition[] = [
   {
     id: 'main-sciences-technologie',
     name: 'Sciences & Technologie',
-    slug: 'sciences-technologie',
+    // Aligné sur le slug Nest (`sciences-technology`), pas `sciences-technologie`.
+    slug: 'sciences-technology',
     icon: 'cpu',
     color: '#4CAF50',
-    sourceSlugs: ['sciences', 'science', 'technology', 'technologie'],
+    sourceSlugs: [
+      'sciences-technology',
+      'sciences-technologie',
+      'sciences',
+      'science',
+      'technology',
+      'technologie',
+    ],
   },
   {
     id: 'main-sport',
@@ -64,7 +72,7 @@ export const MAIN_CATEGORY_DEFINITIONS: MainCategoryDefinition[] = [
     slug: 'business-vie-pratique',
     icon: 'briefcase',
     color: '#4CAF50',
-    sourceSlugs: ['business', 'daily-life', 'vie-quotidienne', 'lifestyle'],
+    sourceSlugs: ['business-vie-pratique', 'business', 'daily-life', 'vie-quotidienne', 'lifestyle'],
   },
 ];
 
@@ -135,7 +143,7 @@ export function sortCategoryItems(items: CategoryExploreItem[]): CategoryExplore
   });
 }
 
-/** Regroupe les slugs fins Nest vers les 7 catégories principales. */
+/** Regroupe les slugs fins Nest vers les 7 catégories principales (logique mobile). */
 export function aggregateMainCategories(raw: CategoryExploreItem[]): CategoryExploreItem[] {
   if (looksAlreadyAggregated(raw)) {
     return sortCategoryItems(raw);
@@ -148,15 +156,18 @@ export function aggregateMainCategories(raw: CategoryExploreItem[]): CategoryExp
     const existing = byMainSlug.get(def.slug);
     if (!existing) {
       byMainSlug.set(def.slug, {
-        id: def.id,
-        name: def.name,
+        // Préférer les métadonnées Nest (nom/icône/couleur/cover mis à jour au BO).
+        id: row.id,
+        name: row.name || def.name,
         slug: def.slug,
-        icon: def.icon,
-        color: def.color,
+        icon: row.icon ?? def.icon,
+        color: row.color ?? def.color,
+        coverUrl: row.coverUrl ?? null,
         quizCount: row.quizCount,
       });
     } else {
       existing.quizCount += row.quizCount;
+      if (!existing.coverUrl && row.coverUrl) existing.coverUrl = row.coverUrl;
     }
   }
 

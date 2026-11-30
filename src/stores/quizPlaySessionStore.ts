@@ -16,12 +16,17 @@ const clearFeedbackFields = {
   correctAnswerLabel: '',
 };
 
+interface QuizPlayBootstrapOptions {
+  isExpress?: boolean;
+}
+
 interface QuizPlaySessionState {
   categorySlug: string | null;
   duelId: string | null;
   challengeId: string | null;
   competitionId: string | null;
   matchId: string | null;
+  isExpress: boolean;
   payload: QuizPlayPayload | null;
   currentIndex: number;
   sessionPoints: number;
@@ -41,6 +46,7 @@ interface QuizPlaySessionState {
     challengeId?: string | null,
     competitionId?: string | null,
     matchId?: string | null,
+    options?: QuizPlayBootstrapOptions,
   ) => void;
   selectOption: (optionId: string, isCorrect: boolean, pointsIfCorrect: number, correctLabel: string) => void;
   /** Après « Suivant » : enregistre la réponse courante et passe à la suite ou termine. */
@@ -56,6 +62,7 @@ const initial = {
   challengeId: null as string | null,
   competitionId: null as string | null,
   matchId: null as string | null,
+  isExpress: false,
   payload: null as QuizPlayPayload | null,
   currentIndex: 0,
   sessionPoints: 0,
@@ -79,6 +86,7 @@ export const useQuizPlaySessionStore = create<QuizPlaySessionState>((set, get) =
     challengeId = null,
     competitionId = null,
     matchId = null,
+    options,
   ) =>
     set({
       ...initial,
@@ -88,6 +96,7 @@ export const useQuizPlaySessionStore = create<QuizPlaySessionState>((set, get) =
       challengeId: challengeId ?? null,
       competitionId: competitionId ?? null,
       matchId: matchId ?? null,
+      isExpress: Boolean(options?.isExpress),
       secondsPerQuestion: getTimerSecondsForDifficulty(payload.quiz.difficultyLevel),
     }),
   selectOption: (optionId, isCorrect, pointsIfCorrect, correctLabel) => {

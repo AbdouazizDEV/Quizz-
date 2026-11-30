@@ -75,7 +75,7 @@ export function SettingsPanelContent({
   const menuEntries = useMemo(() => getSettingsMenuEntries(), []);
 
   const navigateTo = useCallback(
-    (href: string) => {
+    (href: Parameters<typeof router.push>[0]) => {
       if (dismissBeforeNavigate) onBack();
       router.push(href);
     },

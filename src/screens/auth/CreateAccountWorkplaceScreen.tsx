@@ -1,6 +1,6 @@
 import { Nunito_400Regular, Nunito_700Bold, useFonts } from '@expo-google-fonts/nunito';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -52,6 +52,8 @@ const BOTTOM_BAR_MIN = 132;
 
 export default function CreateAccountWorkplaceScreen() {
   const router = useRouter();
+  const pathname = usePathname();
+  const isCompleteFlow = pathname.includes('complete-account');
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const titleFontSize = windowWidth < 360 ? 22 : windowWidth < 400 ? 26 : 30;
@@ -62,7 +64,7 @@ export default function CreateAccountWorkplaceScreen() {
   const setWorkplaceId = useOnboardingRegisterStore((s) => s.setWorkplaceId);
 
   const handleBack = () => {
-    router.back();
+    router.replace(isCompleteFlow ? Routes.COMPLETE_ACCOUNT_TYPE : Routes.CREATE_ACCOUNT_TYPE);
   };
 
   const handleSkip = () => {
@@ -72,7 +74,7 @@ export default function CreateAccountWorkplaceScreen() {
   const handleSelect = (id: string) => {
     setSelectedId(id);
     setWorkplaceId(id);
-    router.push(Routes.CREATE_ACCOUNT_PROFILE);
+    router.push(isCompleteFlow ? Routes.COMPLETE_ACCOUNT_PROFILE : Routes.CREATE_ACCOUNT_PROFILE);
   };
 
   return (
@@ -85,7 +87,7 @@ export default function CreateAccountWorkplaceScreen() {
           {
             paddingTop: Spacing.lg + insets.top,
             paddingHorizontal: Spacing.screenHorizontal,
-            bottom: BOTTOM_BAR_MIN + insets.bottom,
+            bottom: (isCompleteFlow ? 24 : BOTTOM_BAR_MIN) + insets.bottom,
           },
         ]}
       >
@@ -113,7 +115,7 @@ export default function CreateAccountWorkplaceScreen() {
                     fontsLoaded ? { fontFamily: 'Nunito_700Bold' } : { fontWeight: '700' },
                   ]}
                 >
-                  Décrivez un lieu de{'\n'}travail qui vous convient{'\n'}
+                  Où joues-tu{'\n'}le plus souvent ?
                 </Text>
                 <Text
                   style={[
@@ -121,7 +123,7 @@ export default function CreateAccountWorkplaceScreen() {
                     fontsLoaded ? { fontFamily: 'Nunito_400Regular' } : { fontWeight: '400' },
                   ]}
                 >
-                  Vous pouvez l&apos;ignorer si vous n&apos;êtes pas sûr.
+                  École, campus, équipe ou entreprise — on adapte l’expérience autour de toi.
                 </Text>
               </View>
 
@@ -140,10 +142,12 @@ export default function CreateAccountWorkplaceScreen() {
         </View>
       </View>
 
-      <OnboardingSkipBar
-        onSkip={handleSkip}
-        fontFamily={fontsLoaded ? 'Nunito_700Bold' : undefined}
-      />
+      {!isCompleteFlow ? (
+        <OnboardingSkipBar
+          onSkip={handleSkip}
+          fontFamily={fontsLoaded ? 'Nunito_700Bold' : undefined}
+        />
+      ) : null}
     </View>
   );
 }

@@ -5,6 +5,8 @@ export interface CategoryExploreItem {
   slug: string;
   icon: string | null;
   color: string | null;
+  /** Couverture BO (`categories.cover_url`), sinon fallback Unsplash par slug. */
+  coverUrl?: string | null;
   quizCount: number;
 }
 

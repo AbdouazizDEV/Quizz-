@@ -18,9 +18,12 @@ export default function GainsHowToWinScreen() {
         <Text style={styles.heroBody}>
           Combine Quiz Express, défis et série pour maximiser tes points et viser le cash.
         </Text>
+        <Text style={styles.heroRule}>
+          Règle simple : <Text style={styles.heroRuleStrong}>le #1 du classement gagne</Text>.
+        </Text>
       </Animated.View>
 
-      <GainsExpressCta onPress={() => router.push(Routes.CATEGORIES)} />
+      <GainsExpressCta onPress={() => router.push(Routes.EXPRESS)} />
 
       <View style={styles.list}>
         {GAINS_HOW_STEPS.map((step, index) => (
@@ -56,6 +59,8 @@ const styles = StyleSheet.create({
   },
   heroTitle: { fontSize: 18, fontWeight: '800', color: '#212121' },
   heroBody: { fontSize: 14, lineHeight: 20, color: '#616161' },
+  heroRule: { fontSize: 14, lineHeight: 20, color: '#1F2347', marginTop: 4 },
+  heroRuleStrong: { fontWeight: '800', color: '#E8431A' },
   list: { gap: 10 },
   card: {
     flexDirection: 'row',

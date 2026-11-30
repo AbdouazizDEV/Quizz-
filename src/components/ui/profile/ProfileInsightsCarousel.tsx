@@ -20,7 +20,6 @@ import type { PlayerBadgeView } from '@constants/westAfricanBadges';
 import { LevelBadge } from '@components/ui/home/LevelBadge';
 import { formatLevelCodeLabel, type LevelProgressDetail } from '@utils/levelDisplay';
 import { isLikelyArenaRegistered } from '@utils/arenaDisplay';
-import type { LevelProgressDetail } from '@utils/levelDisplay';
 
 import type { ProfileFontFamilies } from './ProfileFonts';
 import { ProfileCircularPerformance } from './ProfileCircularPerformance';

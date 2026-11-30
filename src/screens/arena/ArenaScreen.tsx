@@ -5,41 +5,88 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { ArenaEdition, ArenaRegistration } from '@app-types/arena.types';
+import type {
+  ArenaBracketDuty,
+  ArenaEdition,
+  ArenaFinalistsPayload,
+  ArenaMatchResult,
+  ArenaMissionBoard,
+  ArenaPublicParticipant,
+  ArenaRegistration,
+  ArenaVisibilityNotice,
+} from '@app-types/arena.types';
 import { ArenaCalendarSection } from '@components/ui/arena/ArenaCalendarSection';
 import { ArenaCampusPicker } from '@components/ui/arena/ArenaCampusPicker';
-import { ArenaHeroBanner } from '@components/ui/arena/ArenaHeroBanner';
-import { DefisSurfaceCard } from '@components/ui/defis/DefisSurfaceCard';
+import { ArenaPedigreeSection } from '@components/ui/arena/ArenaPedigreeSection';
+import { SectionTabs } from '@components/ui/studio/SectionTabs';
 import { StatisticsNavbar } from '@components/ui/statistics/StatisticsNavbar';
-import { Colors } from '@constants/Colors';
-import { Routes } from '@constants/Routes';
+import { StudioButton } from '@components/ui/studio/StudioButton';
+import { bodyText, titleText } from '@constants/appText';
+import { Studio, studioBody, studioCard, studioLead, studioTitle } from '@constants/studioTheme';
+import {
+  buildArenaBracketLiveHref,
+  buildArenaMissionPlayHref,
+  Routes,
+} from '@constants/Routes';
 import { Spacing } from '@constants/Spacing';
 import { invalidateAuthMeCache } from '@services/auth/authMeRepository';
 import {
+  acceptArenaPartnerConsent,
+  fetchArenaBracketMine,
   fetchArenaEdition,
+  fetchArenaFinalists,
   fetchArenaMe,
+  fetchArenaMissions,
+  fetchArenaParticipants,
   patchArenaCampus,
   registerArenaCampus,
+  submitArenaDocument,
 } from '@services/arena/arenaRepository';
 import { useAuthStore } from '@stores/authStore';
 import {
   arenaDocumentStatusMessage,
+  arenaFinalistsPublishedCopy,
+  arenaMissionStateLabel,
+  arenaPhaseLabel,
+  arenaTieBreakCopy,
+  formatArenaSlotTime,
+  isArenaFridayPhase,
+  resolveArenaPageContent,
   sortArenaCampuses,
 } from '@utils/arenaDisplay';
+import { clearArenaResult, readArenaResult } from '@utils/arenaMatch';
 
 const fonts = { bold: undefined as string | undefined, semiBold: undefined as string | undefined };
 
 type LoadPhase = 'idle' | 'loading' | 'ready' | 'error';
 type MePhase = 'idle' | 'loading' | 'ready' | 'error';
+type ArenaTab = 'moi' | 'classement' | 'finalistes' | 'missions' | 'calendrier' | 'pedigree';
+
+const ARENA_TABS: readonly ArenaTab[] = [
+  'moi',
+  'classement',
+  'finalistes',
+  'missions',
+  'calendrier',
+  'pedigree',
+];
+
+function parseArenaTab(value: string | string[] | undefined): ArenaTab | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (!raw) return null;
+  return ARENA_TABS.includes(raw as ArenaTab) ? (raw as ArenaTab) : null;
+}
 
 export default function ArenaScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ tab?: string }>();
   const insets = useSafeAreaInsets();
   const token = useAuthStore((s) => s.token);
   const hydrated = useAuthStore((s) => s.hydrated);
@@ -51,6 +98,12 @@ export default function ArenaScreen() {
   const [registration, setRegistration] = useState<ArenaRegistration | null>(null);
   const [mePhase, setMePhase] = useState<MePhase>('idle');
   const [meError, setMeError] = useState<string | null>(null);
+  const [visibility, setVisibility] = useState<ArenaVisibilityNotice | null>(null);
+  const [partnerConsentAt, setPartnerConsentAt] = useState<string | null>(null);
+  const [participants, setParticipants] = useState<ArenaPublicParticipant[]>([]);
+  const [missions, setMissions] = useState<ArenaMissionBoard | null>(null);
+  const [consentBusy, setConsentBusy] = useState(false);
+  const [consentError, setConsentError] = useState<string | null>(null);
 
   const [selectedCampusId, setSelectedCampusId] = useState<string | null>(null);
   const [registerBusy, setRegisterBusy] = useState(false);
@@ -61,10 +114,30 @@ export default function ArenaScreen() {
   const [campusBusy, setCampusBusy] = useState(false);
   const [campusError, setCampusError] = useState<string | null>(null);
 
+  const [documentRef, setDocumentRef] = useState('');
+  const [arenaTab, setArenaTab] = useState<ArenaTab>(() => parseArenaTab(params.tab) ?? 'moi');
+  const [documentBusy, setDocumentBusy] = useState(false);
+  const [documentError, setDocumentError] = useState<string | null>(null);
+  const [bracketDuties, setBracketDuties] = useState<ArenaBracketDuty[]>([]);
+  const [result, setResult] = useState<ArenaMatchResult | null>(null);
+  const [finalists, setFinalists] = useState<ArenaFinalistsPayload | null>(null);
+  const [finalistsNote, setFinalistsNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fromQuery = parseArenaTab(params.tab);
+    if (fromQuery && fromQuery !== arenaTab) setArenaTab(fromQuery);
+  }, [params.tab, arenaTab]);
+
   const campuses = useMemo(
     () => (edition ? sortArenaCampuses(edition.campuses) : []),
     [edition],
   );
+
+  const applyMe = useCallback((meRes: Awaited<ReturnType<typeof fetchArenaMe>>) => {
+    setRegistration(meRes.registration);
+    setVisibility(meRes.visibility ?? null);
+    setPartnerConsentAt(meRes.partner_consent_at ?? null);
+  }, []);
 
   const loadArena = useCallback(async () => {
     if (!token?.trim()) return;
@@ -77,22 +150,31 @@ export default function ArenaScreen() {
       setEdition(editionRes);
       setPhase('ready');
     } catch {
-      setLoadError(
-        'Impossible de joindre l’API Arena. Vérifiez votre connexion ou EXPO_PUBLIC_API_URL (ex. https://api.quizzp.com/api/v1).',
-      );
+      setLoadError('Impossible de joindre l’API Arena. Vérifiez votre connexion.');
       setPhase('error');
       setMePhase('idle');
       return;
     }
     try {
-      const meRes = await fetchArenaMe();
-      setRegistration(meRes.registration);
+      const [meRes, board, missionBoard, duties, finalistsRes] = await Promise.all([
+        fetchArenaMe(),
+        fetchArenaParticipants().catch(() => [] as ArenaPublicParticipant[]),
+        fetchArenaMissions().catch(() => null),
+        fetchArenaBracketMine().catch(() => [] as ArenaBracketDuty[]),
+        fetchArenaFinalists(),
+      ]);
+      applyMe(meRes);
+      setParticipants(board);
+      setMissions(missionBoard);
+      setBracketDuties(duties);
+      setFinalists(finalistsRes.payload);
+      setFinalistsNote(finalistsRes.payload ? null : finalistsRes.note || null);
       setMePhase('ready');
     } catch {
       setMeError('Impossible de charger ton inscription pour le moment.');
       setMePhase('error');
     }
-  }, [token]);
+  }, [applyMe, token]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -107,6 +189,20 @@ export default function ArenaScreen() {
     }
     void loadArena();
   }, [hydrated, token, router, loadArena]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void readArenaResult().then((stored) => {
+        if (!active || !stored) return;
+        setResult(stored);
+        setArenaTab('missions');
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   const onConfirmRegistration = useCallback(async () => {
     if (!selectedCampusId || registerBusy) return;
@@ -139,190 +235,425 @@ export default function ArenaScreen() {
     }
   }, [campusBusy, campusDraftId]);
 
-  const documentMessage = arenaDocumentStatusMessage(registration?.document_status);
+  const onSubmitDocument = useCallback(async () => {
+    const reference = documentRef.trim();
+    if (reference.length < 8 || documentBusy) return;
+    setDocumentError(null);
+    setDocumentBusy(true);
+    try {
+      const updated = await submitArenaDocument(reference);
+      setRegistration(updated);
+      setDocumentRef('');
+    } catch (error) {
+      setDocumentError(error instanceof Error ? error.message : 'Le justificatif n’a pas été enregistré.');
+    } finally {
+      setDocumentBusy(false);
+    }
+  }, [documentBusy, documentRef]);
 
+  const playMissionQuiz = useCallback(
+    (universe: string) => {
+      router.push(buildArenaMissionPlayHref(universe));
+    },
+    [router],
+  );
+
+  const content = resolveArenaPageContent(edition);
+  const documentMessage = arenaDocumentStatusMessage(registration, content);
   const showRegistrationForm =
     phase === 'ready' && edition != null && mePhase === 'ready' && registration == null;
   const showRegistered =
     phase === 'ready' && edition != null && mePhase === 'ready' && registration != null;
-  const showMeLoading = phase === 'ready' && edition != null && mePhase === 'loading';
 
   return (
     <View style={styles.root}>
-      <LinearGradient colors={['#FFFFFF', Colors.background]} style={StyleSheet.absoluteFillObject} />
+      <View style={[styles.chrome, { paddingTop: insets.top + 8 }]}>
+        <StatisticsNavbar title={content.hero_title} fonts={fonts} onBack={() => router.back()} fullWidth />
+        <Text style={styles.intro}>{content.intro}</Text>
+        {edition && phase === 'ready' ? (
+          <SectionTabs
+            tabs={[
+              { id: 'moi', label: content.tab_labels.inscription },
+              { id: 'classement', label: content.tab_labels.classement },
+              { id: 'finalistes', label: content.tab_labels.finalistes },
+              { id: 'missions', label: content.tab_labels.missions },
+              { id: 'calendrier', label: content.tab_labels.calendrier },
+              { id: 'pedigree', label: content.tab_labels.pedigree },
+            ]}
+            value={arenaTab}
+            onChange={setArenaTab}
+          />
+        ) : null}
+      </View>
+      {result ? (
+        <View
+          style={[
+            styles.result,
+            result.tie || result.refereeView
+              ? null
+              : result.winner_campus === result.mineCampus
+                ? styles.resultWin
+                : styles.resultLose,
+          ]}
+        >
+          <Text style={styles.resultKicker}>{result.label}</Text>
+          <Text style={styles.resultTitle}>{result.headline}</Text>
+          <Text style={styles.body}>{result.message}</Text>
+          <View style={styles.resultScores}>
+            {result.schools.map((school) => (
+              <View key={`${school.campus}-${school.pseudonym}`} style={styles.resultScore}>
+                <Text style={styles.resultCampus}>{school.campus || school.pseudonym}</Text>
+                <Text style={styles.resultName}>{school.pseudonym}{school.mine ? ' · toi' : ''}</Text>
+                <Text style={styles.resultPoints}>{school.score}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={styles.body}>
+            {result.next
+              ? `Prochaine rencontre : ${result.next.label}, à ${result.next.when}.`
+              : 'Rendez-vous au prochain tirage.'}
+          </Text>
+          <StudioButton
+            label="Continuer"
+            onPress={() => {
+              void clearArenaResult();
+              setResult(null);
+            }}
+          />
+        </View>
+      ) : null}
       <ScrollView
+        key={arenaTab}
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
-          {
-            paddingTop: insets.top + 8,
-            paddingBottom: insets.bottom + 24,
-            paddingHorizontal: Spacing.screenHorizontal,
-          },
+          { paddingBottom: insets.bottom + 28, paddingHorizontal: Spacing.screenHorizontal },
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <StatisticsNavbar title="Arena" fonts={fonts} onBack={() => router.back()} fullWidth />
 
-        {!hydrated ? (
+        {!hydrated || (hydrated && phase === 'loading') ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={Colors.primary} />
-            <Text style={styles.loadingText}>Initialisation de la session…</Text>
-          </View>
-        ) : null}
-
-        {hydrated && phase === 'loading' ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={Colors.primary} />
-            <Text style={styles.loadingText}>Chargement du calendrier Arena…</Text>
+            <ActivityIndicator size="large" color="#E8431A" />
+            <Text style={styles.loadingText}>
+              {hydrated ? 'Chargement d’Arena…' : 'Initialisation de la session…'}
+            </Text>
           </View>
         ) : null}
 
         {phase === 'error' ? (
-          <DefisSurfaceCard style={styles.errorCard}>
-            <Text style={styles.errorTitle}>Arena indisponible</Text>
-            <Text style={styles.errorBody}>{loadError}</Text>
-            <Pressable style={styles.retryBtn} onPress={() => void loadArena()}>
-              <Text style={styles.retryText}>Réessayer</Text>
-            </Pressable>
-          </DefisSurfaceCard>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Arena indisponible</Text>
+            <Text style={styles.body}>{loadError}</Text>
+            <StudioButton label="Réessayer" onPress={() => void loadArena()} />
+          </View>
         ) : null}
 
         {edition && phase === 'ready' ? (
           <>
-            <ArenaHeroBanner
-              premiumExpiresAt={edition.premium_expires_at}
-              timezone={edition.timezone}
-            />
-
-            {showMeLoading ? (
-              <DefisSurfaceCard style={styles.formCard}>
-                <ActivityIndicator color={Colors.primary} />
-                <Text style={styles.formHint}>Chargement de ton inscription…</Text>
-              </DefisSurfaceCard>
-            ) : null}
-
-            {mePhase === 'error' ? (
-              <DefisSurfaceCard style={styles.errorCard}>
-                <Text style={styles.errorBody}>{meError}</Text>
-                <Pressable
-                  style={styles.retryBtn}
-                  onPress={() => {
-                    setMePhase('loading');
-                    setMeError(null);
-                    void fetchArenaMe()
-                      .then((meRes) => {
-                        setRegistration(meRes.registration);
-                        setMePhase('ready');
-                      })
-                      .catch(() => {
-                        setMeError('Impossible de charger ton inscription pour le moment.');
-                        setMePhase('error');
-                      });
-                  }}
-                >
-                  <Text style={styles.retryText}>Réessayer</Text>
-                </Pressable>
-              </DefisSurfaceCard>
-            ) : null}
-
-            {showRegistered ? (
-              <DefisSurfaceCard style={styles.registeredCard}>
-                <Text style={styles.cardTitle}>Ton inscription</Text>
-                <Text style={styles.registeredCampus}>{registration.campus.name}</Text>
-                <Text style={styles.metaLine}>Statut : {registration.status}</Text>
-                {documentMessage ? <Text style={styles.docLine}>{documentMessage}</Text> : null}
-
-                {!campusEditOpen ? (
-                  <Pressable
-                    style={styles.secondaryBtn}
+            {arenaTab === 'moi' ? (
+            <>
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>{content.inscription.title}</Text>
+              {mePhase === 'loading' ? (
+                <Text style={styles.body}>Chargement de ton inscription…</Text>
+              ) : null}
+              {mePhase === 'error' ? (
+                <>
+                  <Text style={styles.error}>{meError}</Text>
+                  <StudioButton
+                    label="Réessayer"
+                    variant="secondary"
                     onPress={() => {
-                      setCampusEditOpen(true);
-                      setCampusDraftId(registration.campus.id);
-                      setCampusError(null);
+                      setMePhase('loading');
+                      setMeError(null);
+                      void fetchArenaMe()
+                        .then((meRes) => {
+                          applyMe(meRes);
+                          setMePhase('ready');
+                        })
+                        .catch(() => {
+                          setMeError('Impossible de charger ton inscription pour le moment.');
+                          setMePhase('error');
+                        });
                     }}
-                  >
-                    <Text style={styles.secondaryBtnText}>Changer de campus</Text>
-                  </Pressable>
-                ) : (
-                  <View style={styles.editBlock}>
-                    <Text style={styles.editHint}>Choisis un nouveau campus, puis confirme.</Text>
+                  />
+                </>
+              ) : null}
+
+              {showRegistered ? (
+                <>
+                  <Text style={styles.lead}>Campus {registration.campus.name}.</Text>
+                  {documentMessage ? (
+                    <Text
+                      style={[
+                        styles.status,
+                        registration.document_status === 'accepted' && styles.statusOk,
+                        registration.document_status === 'rejected' && styles.statusBad,
+                      ]}
+                    >
+                      {documentMessage}
+                    </Text>
+                  ) : null}
+                  {registration.document_status !== 'accepted' ? (
+                    <View style={styles.field}>
+                      <Text style={styles.fieldLabel}>Référence du justificatif</Text>
+                      <TextInput
+                        value={documentRef}
+                        onChangeText={setDocumentRef}
+                        maxLength={500}
+                        placeholder="8 à 500 caractères"
+                        placeholderTextColor="#9CA3AF"
+                        style={styles.input}
+                      />
+                      <Text style={styles.hint}>Entre 8 et 500 caractères.</Text>
+                      {documentError ? <Text style={styles.error}>{documentError}</Text> : null}
+                      <StudioButton
+                        label={documentBusy ? 'Envoi…' : 'Déposer le justificatif'}
+                        variant="secondary"
+                        disabled={documentRef.trim().length < 8 || documentBusy}
+                        onPress={() => void onSubmitDocument()}
+                      />
+                    </View>
+                  ) : null}
+
+                  {!campusEditOpen ? (
+                    <StudioButton
+                      label="Changer de campus"
+                      variant="secondary"
+                      onPress={() => {
+                        setCampusEditOpen(true);
+                        setCampusDraftId(registration.campus.id);
+                        setCampusError(null);
+                      }}
+                    />
+                  ) : (
+                    <View style={styles.editBlock}>
+                      <Text style={styles.body}>Choisis un nouveau campus, puis confirme.</Text>
+                      <ArenaCampusPicker
+                        campuses={campuses}
+                        selectedId={campusDraftId}
+                        onSelect={setCampusDraftId}
+                        disabled={campusBusy}
+                      />
+                      {campusError ? <Text style={styles.error}>{campusError}</Text> : null}
+                      <View style={styles.editActions}>
+                        <Pressable
+                          style={styles.ghostBtn}
+                          disabled={campusBusy}
+                          onPress={() => {
+                            setCampusEditOpen(false);
+                            setCampusDraftId(null);
+                            setCampusError(null);
+                          }}
+                        >
+                          <Text style={styles.ghostText}>Annuler</Text>
+                        </Pressable>
+                        <StudioButton
+                          label={campusBusy ? undefined : 'Confirmer le changement'}
+                          disabled={!campusDraftId || campusBusy}
+                          onPress={() => void onConfirmCampusChange()}
+                          style={styles.primaryGrow}
+                        >
+                          {campusBusy ? <ActivityIndicator color="#FFFFFF" /> : undefined}
+                        </StudioButton>
+                      </View>
+                    </View>
+                  )}
+                </>
+              ) : null}
+
+              {showRegistrationForm ? (
+                <>
+                  <Text style={styles.body}>{content.inscription.lead}</Text>
+                  {campuses.length === 0 ? (
+                    <Text style={styles.body}>Aucun campus disponible pour le moment.</Text>
+                  ) : (
                     <ArenaCampusPicker
                       campuses={campuses}
-                      selectedId={campusDraftId}
-                      onSelect={setCampusDraftId}
-                      disabled={campusBusy}
+                      selectedId={selectedCampusId}
+                      onSelect={setSelectedCampusId}
+                      disabled={registerBusy}
                     />
-                    {campusError ? <Text style={styles.inlineError}>{campusError}</Text> : null}
-                    <View style={styles.editActions}>
-                      <Pressable
-                        style={styles.ghostBtn}
-                        disabled={campusBusy}
-                        onPress={() => {
-                          setCampusEditOpen(false);
-                          setCampusDraftId(null);
-                          setCampusError(null);
-                        }}
-                      >
-                        <Text style={styles.ghostBtnText}>Annuler</Text>
-                      </Pressable>
-                      <Pressable
-                        style={[
-                          styles.primaryBtn,
-                          (!campusDraftId || campusBusy) && styles.primaryBtnDisabled,
-                        ]}
-                        disabled={!campusDraftId || campusBusy}
-                        onPress={() => void onConfirmCampusChange()}
-                      >
-                        {campusBusy ? (
-                          <ActivityIndicator color="#FFFFFF" />
-                        ) : (
-                          <Text style={styles.primaryBtnText}>Confirmer le changement</Text>
-                        )}
-                      </Pressable>
-                    </View>
-                  </View>
-                )}
-              </DefisSurfaceCard>
-            ) : null}
-
-            {showRegistrationForm ? (
-              <DefisSurfaceCard style={styles.formCard}>
-                <Text style={styles.cardTitle}>Choisis ton campus</Text>
-                <Text style={styles.formHint}>
-                  Un seul campus pour l’édition {edition.edition_key}. L’inscription active le premium
-                  Arena jusqu’à la fin de l’édition.
-                </Text>
-                {campuses.length === 0 ? (
-                  <Text style={styles.formHint}>Aucun campus disponible pour le moment.</Text>
-                ) : (
-                  <ArenaCampusPicker
-                    campuses={campuses}
-                    selectedId={selectedCampusId}
-                    onSelect={setSelectedCampusId}
-                    disabled={registerBusy}
-                  />
-                )}
-                {registerError ? <Text style={styles.inlineError}>{registerError}</Text> : null}
-                <Pressable
-                  style={[
-                    styles.primaryBtn,
-                    (!selectedCampusId || registerBusy || campuses.length === 0) &&
-                      styles.primaryBtnDisabled,
-                  ]}
-                  disabled={!selectedCampusId || registerBusy || campuses.length === 0}
-                  onPress={() => void onConfirmRegistration()}
-                >
-                  {registerBusy ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.primaryBtnText}>Confirmer l’inscription</Text>
                   )}
-                </Pressable>
-              </DefisSurfaceCard>
+                  {registerError ? <Text style={styles.error}>{registerError}</Text> : null}
+                  <StudioButton
+                    disabled={!selectedCampusId || registerBusy || campuses.length === 0}
+                    onPress={() => void onConfirmRegistration()}
+                  >
+                    {registerBusy ? (
+                      <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.primaryBtnText}>Confirmer l’inscription</Text>
+                    )}
+                  </StudioButton>
+                </>
+              ) : null}
+            </View>
+
+            {showRegistered ? (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{content.inscription.partner_title}</Text>
+                {partnerConsentAt ? (
+                  <Text style={styles.body}>{content.inscription.partner_done}</Text>
+                ) : (
+                  <>
+                    <Text style={styles.body}>{content.inscription.partner_lead}</Text>
+                    {consentError ? <Text style={styles.error}>{consentError}</Text> : null}
+                    <StudioButton
+                      label={consentBusy ? 'Enregistrement…' : content.inscription.partner_cta}
+                      variant="secondary"
+                      disabled={consentBusy}
+                      onPress={() => {
+                        setConsentBusy(true);
+                        setConsentError(null);
+                        void acceptArenaPartnerConsent()
+                          .then(setPartnerConsentAt)
+                          .catch((error: unknown) => {
+                            setConsentError(
+                              error instanceof Error ? error.message : 'Consentement impossible.',
+                            );
+                          })
+                          .finally(() => setConsentBusy(false));
+                      }}
+                    />
+                  </>
+                )}
+              </View>
             ) : null}
 
-            <ArenaCalendarSection edition={edition} />
+            {visibility ? (
+              <View style={[styles.card, styles.note]}>
+                <Text style={styles.cardTitle}>{content.inscription.visibility_title}</Text>
+                <Text style={styles.lead}>
+                  Le classement digital affiche {visibility.digital_public.join(', ')}. Restent privés :{' '}
+                  {visibility.restricted.join(', ')}. {visibility.recipients}
+                </Text>
+              </View>
+            ) : null}
+            </>
+            ) : null}
+
+            {arenaTab === 'classement' && mePhase === 'ready' ? (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{content.classement.title}</Text>
+                <Text style={styles.body}>{content.classement.lead}</Text>
+                {isArenaFridayPhase(missions?.phase) ? (
+                  <Text style={styles.callout}>{content.classement.friday_callout}</Text>
+                ) : null}
+                {participants.length === 0 ? (
+                  <Text style={styles.body}>{content.classement.empty}</Text>
+                ) : (
+                  participants.map((row) => (
+                    <View key={row.user_id} style={styles.rankCard}>
+                      <Text style={styles.rank}>#{row.rank}</Text>
+                      <Text style={styles.rankName}>{row.pseudonym}</Text>
+                      <Text style={styles.lead}>{row.campus.name}</Text>
+                      <Text style={styles.rankScore}>{row.score}</Text>
+                    </View>
+                  ))
+                )}
+              </View>
+            ) : null}
+
+            {arenaTab === 'finalistes' && mePhase === 'ready' ? (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{content.finalistes.title}</Text>
+                {finalists ? (
+                  <>
+                    <Text style={styles.body}>
+                      {arenaFinalistsPublishedCopy(finalists.published_at, edition.timezone, content)}
+                    </Text>
+                    {finalists.finalists.map((row) => (
+                      <View key={`${row.rank}-${row.pseudonym}`} style={styles.rankCard}>
+                        <Text style={styles.rank}>#{row.rank}</Text>
+                        <Text style={styles.rankName}>{row.pseudonym}</Text>
+                        <Text style={styles.lead}>{row.campus}</Text>
+                        <Text style={styles.rankScore}>{row.score}</Text>
+                      </View>
+                    ))}
+                  </>
+                ) : (
+                  <Text style={styles.body}>{finalistsNote ?? content.finalistes.empty_note}</Text>
+                )}
+              </View>
+            ) : null}
+
+            {arenaTab === 'missions' ? (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>{content.missions.title}</Text>
+              {missions ? (
+                <>
+                  <Text style={styles.body}>
+                    {arenaPhaseLabel(missions.phase, content)}. Heure de {missions.timezone}.
+                  </Text>
+                  {isArenaFridayPhase(missions.phase) ? (
+                    <Text style={styles.callout}>{content.missions.friday_callout}</Text>
+                  ) : null}
+                  {missions.finals ? <Text style={styles.callout}>{missions.finals.reason}</Text> : null}
+                  {missions.tie_break.window_open ? (
+                    <Text style={styles.callout}>{arenaTieBreakCopy(missions.tie_break.can_enter, content)}</Text>
+                  ) : null}
+                  {missions.phase === 'campus_finals' ? (
+                    <>
+                      <Text style={styles.sectionHeading}>{content.missions.live_section_title}</Text>
+                      {bracketDuties.length === 0 ? (
+                        <Text style={styles.body}>{content.missions.live_empty}</Text>
+                      ) : (
+                        bracketDuties.map((duty) => (
+                          <View key={duty.code} style={styles.mission}>
+                            <View style={styles.missionTop}>
+                              <Text style={styles.missionTime}>{formatArenaSlotTime(duty.starts_at)}</Text>
+                              <Text style={styles.missionState}>{duty.code}</Text>
+                            </View>
+                            <Text style={styles.missionLabel}>{duty.home_label} contre {duty.away_label}</Text>
+                            <StudioButton
+                              label={duty.mine ? 'Ouvrir l’arbitrage' : 'Ouvrir le match'}
+                              onPress={() => router.push(buildArenaBracketLiveHref(duty.code))}
+                            />
+                          </View>
+                        ))
+                      )}
+                    </>
+                  ) : null}
+                  {missions.phase !== 'campus_finals' ? (
+                    <>
+                      <Text style={styles.sectionHeading}>{content.missions.quiz_section_title}</Text>
+                      {missions.missions.map((mission) => (
+                        <View
+                          key={mission.universe}
+                          style={[styles.mission, mission.state === 'closed' && styles.missionClosed]}
+                        >
+                          <View style={styles.missionTop}>
+                            <Text style={styles.missionTime}>
+                              {formatArenaSlotTime(mission.opens_at, missions.timezone)}
+                            </Text>
+                            <Text style={[styles.missionState, mission.state === 'open' && styles.missionStateOpen]}>
+                              {arenaMissionStateLabel(mission.state, content)}
+                            </Text>
+                          </View>
+                          <Text style={styles.missionLabel}>{mission.label}</Text>
+                          {mission.accepts_answers ? (
+                            <StudioButton
+                              label="Jouer la mission"
+                              onPress={() => playMissionQuiz(mission.universe)}
+                            />
+                          ) : (
+                            <Text style={styles.reason}>{mission.reason}</Text>
+                          )}
+                        </View>
+                      ))}
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                <Text style={styles.body}>{content.missions.empty}</Text>
+              )}
+            </View>
+            ) : null}
+
+            {arenaTab === 'calendrier' ? <ArenaCalendarSection edition={edition} /> : null}
+            {arenaTab === 'pedigree' ? <ArenaPedigreeSection /> : null}
           </>
         ) : null}
       </ScrollView>
@@ -331,61 +662,123 @@ export default function ArenaScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, backgroundColor: Studio.bg },
+  chrome: {
+    paddingHorizontal: Spacing.screenHorizontal,
+    gap: 10,
+    paddingBottom: 8,
+    maxWidth: Spacing.onboardingMaxWidth,
+    width: '100%',
+    alignSelf: 'center',
+  },
   scroll: { flex: 1 },
-  scrollContent: { gap: 18, maxWidth: Spacing.onboardingMaxWidth, width: '100%', alignSelf: 'center' },
+  scrollContent: { gap: 16, maxWidth: Spacing.onboardingMaxWidth, width: '100%', alignSelf: 'center' },
+  intro: studioLead,
   loadingBox: { alignItems: 'center', justifyContent: 'center', paddingVertical: 48, gap: 12 },
-  loadingText: { fontSize: 15, fontWeight: '600', color: Colors.textSecondary },
-  errorCard: { gap: 10 },
-  errorTitle: { fontSize: 17, fontWeight: '800', color: Colors.textPrimary },
-  errorBody: { fontSize: 14, color: Colors.textSecondary, lineHeight: 20 },
-  retryBtn: {
-    marginTop: 4,
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.primary,
-    borderRadius: 999,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    minHeight: 44,
-    justifyContent: 'center',
+  loadingText: { fontSize: 15, ...bodyText, color: Studio.muted },
+  card: studioCard,
+  note: { backgroundColor: Studio.goldSoft, borderColor: Studio.gold },
+  cardTitle: studioTitle,
+  body: studioBody,
+  lead: studioLead,
+  status: {
+    margin: 0,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: Studio.goldSoft,
+    color: Studio.text,
+    fontSize: 14,
+    lineHeight: 20,
+    ...titleText,
   },
-  retryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
-  registeredCard: { gap: 10 },
-  formCard: { gap: 14 },
-  cardTitle: { fontSize: 17, fontWeight: '800', color: Colors.textPrimary },
-  formHint: { fontSize: 13, lineHeight: 19, color: Colors.textSecondary, fontWeight: '600' },
-  registeredCampus: { fontSize: 20, fontWeight: '800', color: Colors.primary },
-  metaLine: { fontSize: 14, fontWeight: '600', color: Colors.textSecondary },
-  docLine: { fontSize: 13, lineHeight: 19, color: Colors.secondary, fontWeight: '700' },
-  inlineError: { fontSize: 13, fontWeight: '700', color: Colors.danger, lineHeight: 18 },
-  primaryBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: 999,
+  statusOk: { backgroundColor: Studio.okBg, color: Studio.okText },
+  statusBad: { backgroundColor: Studio.errorBg, color: Studio.orange },
+  error: {
+    fontSize: 14,
+    lineHeight: 20,
+    ...titleText,
+    color: Studio.orange,
+    backgroundColor: Studio.errorBg,
+    borderRadius: 14,
+    padding: 12,
+  },
+  callout: {
+    fontSize: 14,
+    lineHeight: 20,
+    ...bodyText,
+    color: Studio.text,
+    backgroundColor: Studio.goldSoft,
+    borderRadius: 14,
+    padding: 12,
+  },
+  field: { gap: 8 },
+  fieldLabel: { fontSize: 14, ...titleText, color: Studio.text },
+  input: {
     minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 18,
+    borderWidth: 1,
+    borderColor: Studio.fieldBorder,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    fontSize: 15,
+    color: Studio.text,
+    backgroundColor: Studio.card,
   },
-  primaryBtnDisabled: { opacity: 0.45 },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  secondaryBtn: {
-    marginTop: 6,
-    borderWidth: 1.5,
-    borderColor: Colors.secondary,
-    borderRadius: 999,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-  secondaryBtnText: { fontSize: 14, fontWeight: '800', color: Colors.textPrimary },
-  editBlock: { gap: 12, marginTop: 8 },
-  editHint: { fontSize: 13, fontWeight: '600', color: Colors.textSecondary },
+  hint: { fontSize: 13, ...bodyText, color: Studio.muted, fontWeight: '400' },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 15, ...titleText },
+  primaryGrow: { flexGrow: 1 },
+  editBlock: { gap: 12 },
   editActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
-  ghostBtn: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
+  ghostBtn: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },
+  ghostText: { fontSize: 14, ...titleText, color: Studio.muted },
+  rankCard: {
+    gap: 4,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: Studio.bg,
   },
-  ghostBtnText: { fontSize: 14, fontWeight: '700', color: Colors.textSecondary },
+  rank: { fontSize: 15, ...titleText, color: Studio.text },
+  rankName: { fontSize: 15, ...titleText, color: Studio.text },
+  rankScore: { fontSize: 15, ...titleText, color: Studio.orange },
+  mission: {
+    borderRadius: Studio.radius,
+    borderWidth: 1,
+    borderColor: Studio.border,
+    padding: 14,
+    gap: 4,
+    backgroundColor: Studio.card,
+  },
+  missionClosed: { opacity: 0.78 },
+  missionTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  missionTime: { fontSize: 13, ...titleText, color: Studio.text },
+  missionState: {
+    fontSize: 13,
+    ...titleText,
+    color: Studio.text,
+    backgroundColor: Studio.chipIdle,
+    borderRadius: 999,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  missionStateOpen: { backgroundColor: Studio.gold },
+  sectionHeading: { ...titleText, color: Studio.text, fontSize: 17, marginTop: 4 },
+  missionLabel: { fontSize: 16, ...titleText, color: Studio.text },
+  reason: { fontSize: 14, lineHeight: 20, ...bodyText, color: Studio.text },
+  result: {
+    marginHorizontal: Spacing.screenHorizontal,
+    marginBottom: 8,
+    padding: 16,
+    borderRadius: 18,
+    backgroundColor: Studio.card,
+    gap: 8,
+  },
+  resultWin: { backgroundColor: '#E8FFF6' },
+  resultLose: { backgroundColor: '#FFF1EE' },
+  resultKicker: { ...titleText, color: '#8A6A12', fontSize: 12, textTransform: 'uppercase' },
+  resultTitle: { ...titleText, color: Studio.text, fontSize: 22 },
+  resultScores: { flexDirection: 'row', gap: 10 },
+  resultScore: { flex: 1, gap: 2 },
+  resultCampus: { ...titleText, color: Studio.text, fontSize: 14 },
+  resultName: { ...bodyText, color: Studio.muted, fontSize: 13 },
+  resultPoints: { ...titleText, color: Studio.text, fontSize: 28 },
 });

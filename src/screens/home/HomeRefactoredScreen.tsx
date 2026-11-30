@@ -16,8 +16,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HomeActionTiles } from '@components/ui/home/HomeActionTiles';
-import { HomeBottomNav } from '@components/ui/home/HomeBottomNav';
+import { FLOATING_NAV_BOTTOM_GAP, FLOATING_NAV_HEIGHT, HomeBottomNav } from '@components/ui/home/HomeBottomNav';
+import { HomeChallengeFriendSection } from '@components/ui/home/HomeChallengeFriendSection';
 import { HomeDailyQuizSection } from '@components/ui/home/HomeDailyQuizSection';
+import { HomeExpressChip } from '@components/ui/home/HomeExpressChip';
 import { HomeHeaderCard } from '@components/ui/home/HomeHeaderCard';
 import { HomeNotificationsSheet } from '@components/ui/home/HomeNotificationsSheet';
 import { NotificationDeleteConfirmModal } from '@components/ui/settings/NotificationDeleteConfirmModal';
@@ -33,6 +35,7 @@ import { HomeRewardsSection } from '@components/ui/home/HomeRewardsSection';
 import { HomeSectionTitle } from '@components/ui/home/HomeSectionTitle';
 import type { AppNotification } from '@app-types/notification.types';
 import type { DailyQuizCard } from '@app-types/dailyQuiz.types';
+import type { HomeFunFactsPayload } from '@app-types/homeFunFacts.types';
 import { buildQuizEntryHref, buildUserProfileHref, Routes } from '@constants/Routes';
 import { DefisRoutes } from '@constants/defisRoutes';
 import type { HomeActionTileId } from '@constants/homeActionTiles';
@@ -40,6 +43,7 @@ import { Spacing } from '@constants/Spacing';
 import { useDailyQuizzes } from '@hooks/useDailyQuizzes';
 import { useHomeFunFacts } from '@hooks/useHomeFunFacts';
 import { useAuthMe } from '@hooks/useAuthMe';
+import { useDefisDashboard } from '@hooks/defis/useDefisDashboard';
 import { useGlobalLeaderboard } from '@hooks/useGlobalLeaderboard';
 import { useAuthStore } from '@stores/authStore';
 import { isVisitorSession } from '@services/auth/visitorAccessPolicy';
@@ -61,13 +65,12 @@ import {
   FALLBACK_HOME_INSIGHTS,
   mapFunFactsToInsights,
 } from '@utils/homeFunFactsDisplay';
-import { PremiumStatusCard } from '@components/ui/premium/PremiumStatusCard';
+import { PremiumStatusCard, premiumCardMode } from '@components/ui/premium/PremiumStatusCard';
 import { pickFeaturedBadge } from '@constants/westAfricanBadges';
 import { usePlayerBadges } from '@hooks/usePlayerBadges';
-import { isLikelyArenaRegistered } from '@utils/arenaDisplay';
 import { premiumStatusPresentation } from '@utils/premiumStatusCopy';
 
-const BOTTOM_NAV_HEIGHT = 86;
+const HOME_SCROLL_CLEARANCE = FLOATING_NAV_HEIGHT + FLOATING_NAV_BOTTOM_GAP + 16;
 
 export default function HomeRefactoredScreen() {
   const router = useRouter();
@@ -85,8 +88,16 @@ export default function HomeRefactoredScreen() {
   const featuredBadge = pickFeaturedBadge(badges);
   const { items: leaderboardRows, me: leaderboardMe, refetch: refetchLeaderboard } = useGlobalLeaderboard(5);
   const {
+    data: defisDashboard,
+    isLoading: defisDashboardLoading,
+    isError: defisDashboardError,
+    error: defisDashboardErrorValue,
+    refetch: refetchDefisDashboard,
+  } = useDefisDashboard(me?.user?.id);
+  const {
     data: dailyQuizzes,
     isLoading: dailyQuizzesLoading,
+    isError: dailyQuizzesError,
     refetch: refetchDailyQuizzes,
   } = useDailyQuizzes();
   const {
@@ -197,6 +208,14 @@ export default function HomeRefactoredScreen() {
     router.push(Routes.CATEGORIES);
   }, [router]);
 
+  const goToExpress = useCallback(() => {
+    if (isVisitor) {
+      router.push(Routes.LOGIN);
+      return;
+    }
+    router.push(Routes.EXPRESS);
+  }, [isVisitor, router]);
+
   const goToDailyQuiz = useCallback(
     (quiz: DailyQuizCard) => {
       if (!quiz.isPlayable) return;
@@ -255,10 +274,13 @@ export default function HomeRefactoredScreen() {
     return () => pulse.stop();
   }, [glowAnim]);
 
+  const funFactPayload = funFacts as HomeFunFactsPayload | undefined;
+  const insightsLoading = funFactsLoading && (funFactPayload?.items.length ?? 0) === 0;
   const insights = useMemo<HomeInsightItem[]>(() => {
-    const fromApi = mapFunFactsToInsights(funFacts?.items ?? []);
+    if (insightsLoading) return [];
+    const fromApi = mapFunFactsToInsights(funFactPayload?.items ?? []);
     return fromApi.length > 0 ? fromApi : FALLBACK_HOME_INSIGHTS;
-  }, [funFacts?.items]);
+  }, [funFactPayload?.items, insightsLoading]);
 
   const insightIdsKey = useMemo(() => insights.map((item) => item.id).join('|'), [insights]);
 
@@ -349,7 +371,7 @@ export default function HomeRefactoredScreen() {
           {
             paddingTop: insets.top + 14,
             paddingHorizontal: Spacing.screenHorizontal,
-            paddingBottom: BOTTOM_NAV_HEIGHT + insets.bottom + 32,
+            paddingBottom: HOME_SCROLL_CLEARANCE + insets.bottom,
           },
         ]}
         showsVerticalScrollIndicator={false}
@@ -383,6 +405,11 @@ export default function HomeRefactoredScreen() {
           />
 
           <PremiumStatusCard
+            mode={premiumCardMode({
+              loading: meLoading,
+              error: Boolean(meError),
+              premium: me?.premium,
+            })}
             title={
               premiumStatusPresentation({
                 loading: meLoading,
@@ -397,38 +424,59 @@ export default function HomeRefactoredScreen() {
                 premium: me?.premium,
               }).body
             }
-            loading={meLoading && !me?.premium}
-            arenaCtaLabel={
-              isLikelyArenaRegistered(me?.premium) ? 'Voir mon Arena' : 'Entrer dans Arena'
-            }
-            onPressArena={() => router.push(Routes.ARENA)}
-            secondaryCtaLabel={me?.premium?.status === 'active' ? 'Carnet et badges' : 'Voir le Premium'}
-            onPressSecondary={() => router.push(me?.premium?.status === 'active' ? Routes.CARNET : Routes.PREMIUM)}
+            onPressPremium={() => router.push(Routes.PREMIUM)}
             featuredBadge={featuredBadge}
           />
 
-          <View style={styles.section}>
-            <HomeSectionTitle title="Le savoir du jour" />
-            <HomeInsightCarousel
-              insights={insights}
-              contentWidth={contentWidth}
-              activeIndex={activeInsight}
-              onChangeIndex={setActiveInsight}
-              carouselRef={carouselRef}
-              loading={funFactsLoading && insights.length === 0}
-            />
-          </View>
+          {insightsLoading || insights.length > 0 ? (
+            <View style={styles.section}>
+              <HomeSectionTitle title="Le savoir du jour" />
+              <HomeInsightCarousel
+                insights={insights}
+                contentWidth={contentWidth}
+                activeIndex={activeInsight}
+                onChangeIndex={setActiveInsight}
+                carouselRef={carouselRef}
+                loading={insightsLoading}
+              />
+            </View>
+          ) : null}
 
           <View style={styles.section}>
+            <HomeExpressChip onPress={goToExpress} />
             <HomeSectionTitle title="Quizz du jour" action="Voir tout" onActionPress={goToAllCategories} />
             <HomeDailyQuizSection
               quizzes={dailyQuizzes?.items ?? []}
-              loading={dailyQuizzesLoading}
+              loading={dailyQuizzesLoading && !dailyQuizzes}
+              error={dailyQuizzesError && !dailyQuizzes}
+              onRetry={() => void refetchDailyQuizzes()}
               onPressQuiz={goToDailyQuiz}
             />
           </View>
 
-          <HomeActionTiles onTilePress={goToDefisTile} />
+          <HomeChallengeFriendSection userId={me?.user?.id} isVisitor={isVisitor} />
+
+          <HomeActionTiles
+            onTilePress={goToDefisTile}
+            loading={defisDashboardLoading && !defisDashboard}
+            error={
+              defisDashboardError && !defisDashboard
+                ? defisDashboardErrorValue instanceof Error
+                  ? defisDashboardErrorValue
+                  : 'Impossible de charger Challenge et Tournoi.'
+                : null
+            }
+            onRetry={() => void refetchDefisDashboard()}
+            counts={{
+              challenge: defisDashboard?.activeChallengeCount ?? 0,
+              tournament: defisDashboard?.activeTournamentCount ?? 0,
+            }}
+            activePulse={{
+              challenge: (defisDashboard?.activeChallengeCount ?? 0) > 0,
+              tournament: (defisDashboard?.activeTournamentCount ?? 0) > 0,
+              duel: (defisDashboard?.pendingDuelCount ?? 0) > 0,
+            }}
+          />
 
           <Pressable style={styles.section} onPress={goToScoreboard} accessibilityRole="button">
             <HomeSectionTitle
@@ -449,7 +497,7 @@ export default function HomeRefactoredScreen() {
         </View>
       </ScrollView>
 
-      <HomeBottomNav height={BOTTOM_NAV_HEIGHT} />
+      <HomeBottomNav height={HOME_SCROLL_CLEARANCE} />
 
       <HomeNotificationsSheet
         visible={notificationsVisible}
@@ -488,7 +536,7 @@ export default function HomeRefactoredScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#FFFFFF' },
+  root: { flex: 1, backgroundColor: '#F8F8F8' },
   bgGradient: { ...StyleSheet.absoluteFillObject },
   scroll: { flex: 1 },
   scrollContent: { alignItems: 'center' },

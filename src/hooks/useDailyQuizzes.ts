@@ -11,6 +11,7 @@ export function useDailyQuizzes(enabled = true, timezone = DAILY_CONTENT_TIMEZON
     queryKey: ['home', 'daily-quizzes', dateKey],
     queryFn: fetchDailyQuizzes,
     enabled,
-    staleTime: Number.POSITIVE_INFINITY,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
   });
 }

@@ -7,6 +7,7 @@ import { ProfileTheme } from '@constants/profileTheme';
 import type { ProfileFontFamilies } from './ProfileFonts';
 
 export interface ProfileNavbarActionHandlers {
+  onCarnet?: () => void;
   onDirectMessages?: () => void;
   onActivity?: () => void;
   onSettings?: () => void;
@@ -28,6 +29,14 @@ export function ProfileNavbar({ title, fonts, actions }: ProfileNavbarProps) {
         </Text>
       </View>
       <View style={styles.icons}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Carnet et badges"
+          onPress={actions?.onCarnet}
+          style={styles.iconHit}
+        >
+          <Feather name="book-open" size={22} color={ProfileTheme.grey900} />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Messages directs"
@@ -85,7 +94,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: ProfileTheme.iconRowGap,
-    width: 124,
+    width: 160,
   },
   iconHit: {
     width: 28,

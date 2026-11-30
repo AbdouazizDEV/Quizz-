@@ -23,4 +23,5 @@ export interface PersonalInfoUpdatePayload {
   country_code?: string | null;
   account_type_slug?: string | null;
   workplace_slug?: string | null;
+  gender?: string | null;
 }

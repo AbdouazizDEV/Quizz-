@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import { ArenaAccessEntry } from '@components/ui/arena/ArenaAccessEntry';
 import { DefisPageShell } from '@components/ui/defis/DefisPageShell';
 import { DefisTabSwitcher } from '@components/ui/defis/DefisTabSwitcher';
 import { DefisRoutes } from '@constants/defisRoutes';
@@ -88,18 +89,11 @@ export default function TournoiListScreen() {
 
   return (
     <DefisPageShell title="Tournois">
-      <LinearGradient
-        colors={['#1A1A2E', '#252547']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.headerBanner}
-      >
-        <Text style={styles.headerEmoji}>🏆</Text>
-        <Text style={styles.headerTitle}>Arène des tournois</Text>
-        <Text style={styles.headerSubtitle}>
-          Affrontez la communauté · Brackets · Récompenses
-        </Text>
-      </LinearGradient>
+      <ArenaAccessEntry
+        variant="banner"
+        title="Arena"
+        lead="Tournois digitaux ci-dessous · Participer aux missions ou suivre Arena Live."
+      />
 
       <DefisTabSwitcher tabs={TABS} activeTab={tab} onChange={setTab} />
       {isLoading ? <ActivityIndicator color={COLORS.primary} style={styles.loader} /> : null}

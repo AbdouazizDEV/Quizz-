@@ -4,7 +4,7 @@ export const GOOGLE_AUTH_ERROR_CODES = {
 
 export const GOOGLE_AUTH_MESSAGES = {
   accountNotRegistered:
-    "Aucun compte Quizz+ n'est associé à cet e-mail Google. Inscrivez-vous pour continuer.",
+    'Impossible de finaliser la connexion Google. Réessayez ou créez un compte avec e-mail.',
 } as const;
 
 export const AUTH_MESSAGES = {

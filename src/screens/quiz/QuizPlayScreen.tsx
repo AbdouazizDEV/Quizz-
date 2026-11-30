@@ -61,6 +61,7 @@ export default function QuizPlayScreen() {
   const challengeId = useQuizPlaySessionStore((s) => s.challengeId);
   const competitionId = useQuizPlaySessionStore((s) => s.competitionId);
   const matchId = useQuizPlaySessionStore((s) => s.matchId);
+  const isExpress = useQuizPlaySessionStore((s) => s.isExpress);
   const currentIndex = useQuizPlaySessionStore((s) => s.currentIndex);
   const sessionPoints = useQuizPlaySessionStore((s) => s.sessionPoints);
   const feedbackPhase = useQuizPlaySessionStore((s) => s.feedbackPhase);
@@ -209,6 +210,7 @@ export default function QuizPlayScreen() {
       quizId: completeQuizId,
       earnedPoints: earned,
       answers,
+      kind: isExpress ? 'express' : 'standard',
     });
     if (!res.ok) {
       showAppError(extractApiError(res.errorMessage, 'Votre score n’a pas pu être enregistré.'), {
@@ -281,6 +283,7 @@ export default function QuizPlayScreen() {
     if (challengeId) congratsParams.set('challengeId', challengeId);
     if (competitionId) congratsParams.set('competitionId', competitionId);
     if (matchId) congratsParams.set('matchId', matchId);
+    if (isExpress) congratsParams.set('express', '1');
     const congratsQs = congratsParams.toString();
     const congratsHref = congratsQs
       ? `/quiz/${quizId}/congrats?${congratsQs}`
@@ -292,6 +295,7 @@ export default function QuizPlayScreen() {
     competitionId,
     currentIndex,
     duelId,
+    isExpress,
     matchId,
     queryClient,
     quizId,

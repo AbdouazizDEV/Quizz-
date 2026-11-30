@@ -11,6 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ArenaAccessEntry } from '@components/ui/arena/ArenaAccessEntry';
 import { AppHeader } from '@components/ui/common/AppHeader';
 import { DefisFeaturedChallengeCard } from '@components/ui/defis/DefisFeaturedChallengeCard';
 import { DefisQuickStatsSection } from '@components/ui/defis/DefisQuickStatsSection';
@@ -104,6 +105,8 @@ export default function DefisScreen() {
       >
         <View style={[styles.column, { maxWidth: contentWidth, width: contentWidth }]}>
           <AppHeader title="Défis" onBack={() => router.replace(Routes.HOME)} />
+
+          <ArenaAccessEntry />
 
           {isLoading && !data ? (
             <ActivityIndicator color={COLORS.primary} style={styles.loader} />

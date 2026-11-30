@@ -10,7 +10,11 @@ export type NotebookMistake = {
 };
 
 export type Notebook = {
+  access?: 'open' | 'empty' | 'embargoed';
+  message?: string;
+  available_after_label?: string;
   open_count: number;
+  pending_count?: number;
   categories: {
     category_name: string;
     open_count: number;

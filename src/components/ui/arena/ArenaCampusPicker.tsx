@@ -2,7 +2,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import type { ArenaCampus } from '@app-types/arena.types';
-import { Colors } from '@constants/Colors';
+import { titleText } from '@constants/appText';
+import { Studio } from '@constants/studioTheme';
 import { arenaCampusDisplayName } from '@utils/arenaDisplay';
 
 interface ArenaCampusPickerProps {
@@ -37,7 +38,7 @@ export function ArenaCampusPicker({
             ]}
           >
             <View style={[styles.radio, selected && styles.radioSelected]}>
-              {selected ? <Feather name="check" size={14} color="#FFFFFF" /> : null}
+              {selected ? <Feather name="check" size={14} color={Studio.text} /> : null}
             </View>
             <View style={styles.labelCol}>
               <Text style={[styles.name, selected && styles.nameSelected]}>
@@ -61,16 +62,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: 16,
+    borderColor: Studio.border,
+    borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Studio.card,
     minHeight: 56,
   },
   rowSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.premiumSurface,
+    borderColor: Studio.gold,
+    backgroundColor: Studio.goldSoft,
   },
   rowDisabled: { opacity: 0.6 },
   radio: {
@@ -78,16 +79,16 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: Colors.border,
+    borderColor: Studio.fieldBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
+    borderColor: Studio.gold,
+    backgroundColor: Studio.gold,
   },
   labelCol: { flex: 1, gap: 2 },
-  name: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary },
-  nameSelected: { color: Colors.textPrimary },
-  hint: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary },
+  name: { fontSize: 15, ...titleText, color: Studio.text },
+  nameSelected: { color: Studio.text },
+  hint: { fontSize: 12, fontWeight: '600', color: Studio.muted },
 });

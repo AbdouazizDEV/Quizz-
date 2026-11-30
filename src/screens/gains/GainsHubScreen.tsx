@@ -23,7 +23,7 @@ export default function GainsHubScreen() {
   const { data, loading, error, refetch } = useGainsHubData();
 
   const goExpress = useCallback(() => {
-    router.push(Routes.CATEGORIES);
+    router.push(Routes.EXPRESS);
   }, [router]);
 
   return (

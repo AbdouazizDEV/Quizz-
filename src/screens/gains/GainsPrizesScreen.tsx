@@ -14,7 +14,8 @@ export default function GainsPrizesScreen() {
           <Feather name="award" size={22} color="#FFB703" />
           <Text style={styles.heroTitle}>Cash prizes</Text>
           <Text style={styles.heroBody}>
-            Selon le classement officiel Quizz+ — semaine, mois et année.
+            Classement Quizz+ (hors Arena) — semaine, mois et année. Les podiums Arena sont publiés
+            séparément après confirmation.
           </Text>
         </LinearGradient>
       </Animated.View>
@@ -46,9 +47,12 @@ export default function GainsPrizesScreen() {
             <Text style={styles.offerText}>{offer}</Text>
           </View>
         ))}
+        <Text style={styles.partnersFootnote}>Aperçu — offres actives après validation partenaire.</Text>
       </Animated.View>
 
-      <Text style={styles.footnote}>Selon le classement officiel Quizz+.</Text>
+      <Text style={styles.footnote}>
+        Montants classement officiel Quizz+ (25k / 100k / 500k FCFA). Distincts des lots Arena.
+      </Text>
     </GainsPageShell>
   );
 }
@@ -97,6 +101,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFB703',
   },
   offerText: { flex: 1, fontSize: 13, color: '#424242', fontWeight: '600' },
+  partnersFootnote: { fontSize: 12, color: '#9E9E9E', fontWeight: '600', marginTop: 4 },
   footnote: {
     fontSize: 12,
     color: '#9E9E9E',

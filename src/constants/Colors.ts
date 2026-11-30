@@ -23,7 +23,7 @@ export const Colors = {
   secondary: '#F5A623',
   accent: '#FFD166',
   surface: '#FFFFFF',
-  background: '#F9FAFB',
+  background: '#F8F8F8',
   textPrimary: '#1A1A2E',
   textSecondary: '#6B7280',
   textMuted: '#9CA3AF',

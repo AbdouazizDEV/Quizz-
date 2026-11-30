@@ -16,6 +16,7 @@ interface CachedAuthMeEnvelope {
 }
 
 let loadInFlight: Promise<AuthMeResponse | null> | null = null;
+let loadGeneration = 0;
 
 async function readCachedEnvelope(): Promise<CachedAuthMeEnvelope | null> {
   await ensureOfflineDatabaseReady();
@@ -176,11 +177,15 @@ export async function loadAuthMe(options?: { force?: boolean }): Promise<AuthMeR
   }
 
   const run = async (): Promise<AuthMeResponse | null> => {
+    const generation = ++loadGeneration;
     const store = useAuthMeStore.getState();
     store.setError(null);
 
     const memory = store.data;
     const cached = await readCachedEnvelope();
+    if (generation !== loadGeneration) {
+      return useAuthMeStore.getState().data ?? cached?.data ?? null;
+    }
     const local = mergeAuthMePreferHigherScores(memory, cached?.data);
     if (local) {
       store.setData(local);
@@ -188,20 +193,23 @@ export async function loadAuthMe(options?: { force?: boolean }): Promise<AuthMeR
 
     const online = await fetchNetworkOnline();
     if (!online) {
-      store.setLoading(false);
+      if (generation === loadGeneration) store.setLoading(false);
       return local;
     }
 
     if (cached && isCacheFresh(cached.cachedAt, force) && !force) {
-      store.setLoading(false);
+      if (generation === loadGeneration) store.setLoading(false);
       return local ?? cached.data;
     }
 
-    if (!local) {
+    if (!local && generation === loadGeneration) {
       store.setLoading(true);
     }
     try {
       const remote = await fetchAuthMeFromApi();
+      if (generation !== loadGeneration) {
+        return useAuthMeStore.getState().data ?? remote ?? cached?.data ?? null;
+      }
       // Relire store + cache : un GET lancé avant le patch quiz ne doit pas écraser le score.
       const latestCached = await readCachedEnvelope();
       const latestLocal = mergeAuthMePreferHigherScores(
@@ -227,6 +235,9 @@ export async function loadAuthMe(options?: { force?: boolean }): Promise<AuthMeR
       store.setLoading(false);
       return merged;
     } catch (e) {
+      if (generation !== loadGeneration) {
+        return useAuthMeStore.getState().data ?? cached?.data ?? null;
+      }
       const err = e instanceof Error ? e : new Error(String(e));
       store.setError(err);
       store.setLoading(false);

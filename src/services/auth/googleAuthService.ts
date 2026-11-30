@@ -19,6 +19,7 @@ export type GoogleAuthResult = {
   user: AuthUser;
   session: AuthSessionPayload;
   is_new_user?: boolean;
+  profile_complete?: boolean;
 };
 
 function assertAuthResult(data: GoogleAuthResult, context: string): GoogleAuthResult {
