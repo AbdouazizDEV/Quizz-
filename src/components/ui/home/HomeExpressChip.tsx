@@ -73,13 +73,15 @@ export function HomeExpressChip({ onPress }: HomeExpressChipProps) {
 
 const styles = StyleSheet.create({
   chip: {
-    alignSelf: 'flex-start',
+    alignSelf: 'stretch',
+    width: '100%',
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    justifyContent: 'flex-start',
     gap: 10,
     marginBottom: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
     borderWidth: 1,
     borderColor: 'rgba(26, 26, 46, 0.12)',
     borderRadius: 999,
