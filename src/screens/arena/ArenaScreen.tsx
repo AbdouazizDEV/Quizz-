@@ -8,14 +8,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type {
   ArenaBracketDuty,
+  ArenaCampusCupPayload,
   ArenaEdition,
   ArenaFinalistsPayload,
+  ArenaGrandeFinalePayload,
   ArenaMatchResult,
   ArenaMissionBoard,
   ArenaPublicParticipant,
@@ -41,7 +44,9 @@ import {
   acceptArenaPartnerConsent,
   fetchArenaBracketMine,
   fetchArenaEdition,
+  fetchArenaCampusCup,
   fetchArenaFinalists,
+  fetchArenaGrandeFinale,
   fetchArenaMe,
   fetchArenaMissions,
   fetchArenaParticipants,
@@ -106,8 +111,13 @@ export default function ArenaScreen() {
   const [consentError, setConsentError] = useState<string | null>(null);
 
   const [selectedCampusId, setSelectedCampusId] = useState<string | null>(null);
+  const [regulationConsent, setRegulationConsent] = useState(false);
   const [registerBusy, setRegisterBusy] = useState(false);
   const [registerError, setRegisterError] = useState<string | null>(null);
+  const [arenaSettings, setArenaSettings] = useState<{
+    require_regulation_consent?: boolean;
+    allow_player_campus_change?: boolean;
+  } | null>(null);
 
   const [campusEditOpen, setCampusEditOpen] = useState(false);
   const [campusDraftId, setCampusDraftId] = useState<string | null>(null);
@@ -122,6 +132,9 @@ export default function ArenaScreen() {
   const [result, setResult] = useState<ArenaMatchResult | null>(null);
   const [finalists, setFinalists] = useState<ArenaFinalistsPayload | null>(null);
   const [finalistsNote, setFinalistsNote] = useState<string | null>(null);
+  const [finalistCampusId, setFinalistCampusId] = useState<string | null>(null);
+  const [campusCup, setCampusCup] = useState<ArenaCampusCupPayload | null>(null);
+  const [grandeFinale, setGrandeFinale] = useState<ArenaGrandeFinalePayload | null>(null);
 
   useEffect(() => {
     const fromQuery = parseArenaTab(params.tab);
@@ -137,6 +150,7 @@ export default function ArenaScreen() {
     setRegistration(meRes.registration);
     setVisibility(meRes.visibility ?? null);
     setPartnerConsentAt(meRes.partner_consent_at ?? null);
+    setArenaSettings(meRes.settings ?? null);
   }, []);
 
   const loadArena = useCallback(async () => {
@@ -156,18 +170,24 @@ export default function ArenaScreen() {
       return;
     }
     try {
-      const [meRes, board, missionBoard, duties, finalistsRes] = await Promise.all([
+      const [meRes, board, missionBoard, duties, cup, finale] = await Promise.all([
         fetchArenaMe(),
         fetchArenaParticipants().catch(() => [] as ArenaPublicParticipant[]),
         fetchArenaMissions().catch(() => null),
         fetchArenaBracketMine().catch(() => [] as ArenaBracketDuty[]),
-        fetchArenaFinalists(),
+        fetchArenaCampusCup(),
+        fetchArenaGrandeFinale(),
       ]);
+      const mineCampusId = meRes.registration?.campus?.id;
+      const finalistsRes = await fetchArenaFinalists(mineCampusId);
       applyMe(meRes);
       setParticipants(board);
       setMissions(missionBoard);
       setBracketDuties(duties);
+      setCampusCup(cup);
+      setGrandeFinale(finale);
       setFinalists(finalistsRes.payload);
+      setFinalistCampusId(finalistsRes.payload?.selected_campus?.id ?? mineCampusId ?? null);
       setFinalistsNote(finalistsRes.payload ? null : finalistsRes.note || null);
       setMePhase('ready');
     } catch {
@@ -206,10 +226,18 @@ export default function ArenaScreen() {
 
   const onConfirmRegistration = useCallback(async () => {
     if (!selectedCampusId || registerBusy) return;
+    const requireRegulation =
+      arenaSettings?.require_regulation_consent ?? edition?.settings?.require_regulation_consent ?? true;
+    if (requireRegulation && !regulationConsent) {
+      setRegisterError('Le consentement au règlement Arena est obligatoire.');
+      return;
+    }
     setRegisterError(null);
     setRegisterBusy(true);
     try {
-      const result = await registerArenaCampus(selectedCampusId);
+      const result = await registerArenaCampus(selectedCampusId, {
+        regulationConsent: requireRegulation ? true : regulationConsent,
+      });
       setRegistration(result.registration);
       await invalidateAuthMeCache();
     } catch (error) {
@@ -217,7 +245,7 @@ export default function ArenaScreen() {
     } finally {
       setRegisterBusy(false);
     }
-  }, [registerBusy, selectedCampusId]);
+  }, [arenaSettings?.require_regulation_consent, edition?.settings?.require_regulation_consent, registerBusy, regulationConsent, selectedCampusId]);
 
   const onConfirmCampusChange = useCallback(async () => {
     if (!campusDraftId || campusBusy) return;
@@ -237,7 +265,7 @@ export default function ArenaScreen() {
 
   const onSubmitDocument = useCallback(async () => {
     const reference = documentRef.trim();
-    if (reference.length < 8 || documentBusy) return;
+    if (reference.length < 6 || documentBusy) return;
     setDocumentError(null);
     setDocumentBusy(true);
     try {
@@ -245,11 +273,16 @@ export default function ArenaScreen() {
       setRegistration(updated);
       setDocumentRef('');
     } catch (error) {
-      setDocumentError(error instanceof Error ? error.message : 'Le justificatif n’a pas été enregistré.');
+      setDocumentError(error instanceof Error ? error.message : 'Le numéro étudiant n’a pas été enregistré.');
     } finally {
       setDocumentBusy(false);
     }
   }, [documentBusy, documentRef]);
+
+  const allowPlayerCampusChange =
+    arenaSettings?.allow_player_campus_change ?? edition?.settings?.allow_player_campus_change ?? false;
+  const requireRegulationConsent =
+    arenaSettings?.require_regulation_consent ?? edition?.settings?.require_regulation_consent ?? true;
 
   const playMissionQuiz = useCallback(
     (universe: string) => {
@@ -397,27 +430,28 @@ export default function ArenaScreen() {
                   ) : null}
                   {registration.document_status !== 'accepted' ? (
                     <View style={styles.field}>
-                      <Text style={styles.fieldLabel}>Référence du justificatif</Text>
+                      <Text style={styles.fieldLabel}>Numéro étudiant</Text>
                       <TextInput
                         value={documentRef}
                         onChangeText={setDocumentRef}
-                        maxLength={500}
-                        placeholder="8 à 500 caractères"
+                        autoCapitalize="characters"
+                        maxLength={32}
+                        placeholder="Ex. 20220AYK4"
                         placeholderTextColor="#9CA3AF"
                         style={styles.input}
                       />
-                      <Text style={styles.hint}>Entre 8 et 500 caractères.</Text>
+                      <Text style={styles.hint}>6 à 32 caractères alphanumériques. Aucune carte à uploader.</Text>
                       {documentError ? <Text style={styles.error}>{documentError}</Text> : null}
                       <StudioButton
-                        label={documentBusy ? 'Envoi…' : 'Déposer le justificatif'}
+                        label={documentBusy ? 'Envoi…' : 'Envoyer le numéro étudiant'}
                         variant="secondary"
-                        disabled={documentRef.trim().length < 8 || documentBusy}
+                        disabled={documentRef.trim().length < 6 || documentBusy}
                         onPress={() => void onSubmitDocument()}
                       />
                     </View>
                   ) : null}
 
-                  {!campusEditOpen ? (
+                  {allowPlayerCampusChange && !campusEditOpen ? (
                     <StudioButton
                       label="Changer de campus"
                       variant="secondary"
@@ -427,7 +461,7 @@ export default function ArenaScreen() {
                         setCampusError(null);
                       }}
                     />
-                  ) : (
+                  ) : allowPlayerCampusChange ? (
                     <View style={styles.editBlock}>
                       <Text style={styles.body}>Choisis un nouveau campus, puis confirme.</Text>
                       <ArenaCampusPicker
@@ -459,7 +493,7 @@ export default function ArenaScreen() {
                         </StudioButton>
                       </View>
                     </View>
-                  )}
+                  ) : null}
                 </>
               ) : null}
 
@@ -476,9 +510,26 @@ export default function ArenaScreen() {
                       disabled={registerBusy}
                     />
                   )}
+                  {requireRegulationConsent ? (
+                    <Pressable
+                      style={styles.consentRow}
+                      onPress={() => setRegulationConsent((value) => !value)}
+                      disabled={registerBusy}
+                    >
+                      <View style={[styles.checkbox, regulationConsent && styles.checkboxOn]}>
+                        {regulationConsent ? <Feather name="check" size={14} color="#FFFFFF" /> : null}
+                      </View>
+                      <Text style={styles.body}>J’accepte le règlement Arena (obligatoire).</Text>
+                    </Pressable>
+                  ) : null}
                   {registerError ? <Text style={styles.error}>{registerError}</Text> : null}
                   <StudioButton
-                    disabled={!selectedCampusId || registerBusy || campuses.length === 0}
+                    disabled={
+                      !selectedCampusId ||
+                      registerBusy ||
+                      campuses.length === 0 ||
+                      (requireRegulationConsent && !regulationConsent)
+                    }
                     onPress={() => void onConfirmRegistration()}
                   >
                     {registerBusy ? (
@@ -537,7 +588,6 @@ export default function ArenaScreen() {
             {arenaTab === 'classement' && mePhase === 'ready' ? (
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>{content.classement.title}</Text>
-                <Text style={styles.body}>{content.classement.lead}</Text>
                 {isArenaFridayPhase(missions?.phase) ? (
                   <Text style={styles.callout}>{content.classement.friday_callout}</Text>
                 ) : null}
@@ -558,11 +608,42 @@ export default function ArenaScreen() {
 
             {arenaTab === 'finalistes' && mePhase === 'ready' ? (
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>{content.finalistes.title}</Text>
+                <Text style={styles.cardTitle}>
+                  {finalists?.selected_campus
+                    ? `Top 20 · ${finalists.selected_campus.name}`
+                    : content.finalistes.title}
+                </Text>
+                {finalists?.campuses && finalists.campuses.length > 1 ? (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.campusSwitch}>
+                    {finalists.campuses.map((campus) => {
+                      const selected = (finalistCampusId ?? finalists.selected_campus?.id) === campus.id;
+                      const mine = registration?.campus.id === campus.id;
+                      return (
+                        <Pressable
+                          key={campus.id}
+                          onPress={() => {
+                            setFinalistCampusId(campus.id);
+                            void fetchArenaFinalists(campus.id).then((res) => {
+                              setFinalists(res.payload);
+                              setFinalistsNote(res.payload ? null : res.note || null);
+                            });
+                          }}
+                          style={[styles.campusChip, selected ? styles.campusChipOn : null]}
+                        >
+                          <Text style={styles.campusChipText}>
+                            {campus.acronym || campus.name}{mine ? ' · mon campus' : ''}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                ) : null}
                 {finalists ? (
                   <>
                     <Text style={styles.body}>
-                      {arenaFinalistsPublishedCopy(finalists.published_at, edition.timezone, content)}
+                      {finalists.status === 'provisional'
+                        ? `Classement provisoire. Recours jusqu’à ${finalists.appeal_until ?? '12:00'}, heure de Dakar. Le Top 20 définitif est annoncé juste après.`
+                        : arenaFinalistsPublishedCopy(finalists.published_at, edition.timezone, content)}
                     </Text>
                     {finalists.finalists.map((row) => (
                       <View key={`${row.rank}-${row.pseudonym}`} style={styles.rankCard}>
@@ -576,6 +657,36 @@ export default function ArenaScreen() {
                 ) : (
                   <Text style={styles.body}>{finalistsNote ?? content.finalistes.empty_note}</Text>
                 )}
+                {campusCup && campusCup.standings.length > 0 ? (
+                  <>
+                    <Text style={styles.cardTitle}>Campus Cup</Text>
+                    <Text style={styles.body}>{campusCup.formula_label}</Text>
+                    {campusCup.standings.map((row) => (
+                      <View key={row.campus_id} style={styles.rankCard}>
+                        <Text style={styles.rank}>#{row.rank}</Text>
+                        <Text style={styles.rankName}>{row.campus_name}</Text>
+                        <Text style={styles.rankScore}>{row.score}</Text>
+                      </View>
+                    ))}
+                  </>
+                ) : null}
+                {grandeFinale ? (
+                  <>
+                    <Text style={styles.cardTitle}>Grande Finale</Text>
+                    <Text style={styles.body}>{grandeFinale.selection_label}</Text>
+                    {grandeFinale.structure.map((round) => (
+                      <Text key={round.round} style={styles.body}>{round.label} — {round.detail}</Text>
+                    ))}
+                    {grandeFinale.finalists.map((row) => (
+                      <View key={row.user_id} style={styles.rankCard}>
+                        <Text style={styles.rank}>#{row.rank}</Text>
+                        <Text style={styles.rankName}>{row.pseudonym}</Text>
+                        <Text style={styles.lead}>{row.campus}</Text>
+                        <Text style={styles.rankScore}>{row.score}</Text>
+                      </View>
+                    ))}
+                  </>
+                ) : null}
               </View>
             ) : null}
 
@@ -713,6 +824,18 @@ const styles = StyleSheet.create({
   },
   field: { gap: 8 },
   fieldLabel: { fontSize: 14, ...titleText, color: Studio.text },
+  consentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: Studio.fieldBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  checkboxOn: { backgroundColor: Studio.gold, borderColor: Studio.gold },
   input: {
     minHeight: 48,
     borderWidth: 1,
@@ -730,6 +853,16 @@ const styles = StyleSheet.create({
   editActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
   ghostBtn: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },
   ghostText: { fontSize: 14, ...titleText, color: Studio.muted },
+  campusSwitch: { gap: 8, paddingVertical: 4 },
+  campusChip: {
+    borderWidth: 1,
+    borderColor: Studio.fieldBorder,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  campusChipOn: { backgroundColor: Studio.goldSoft, borderColor: Studio.gold },
+  campusChipText: { fontSize: 13, ...titleText, color: Studio.text },
   rankCard: {
     gap: 4,
     padding: 12,

@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1.5,
     borderColor: Studio.border,
-    backgroundColor: Studio.surface,
+    backgroundColor: Studio.card,
   },
   liveOn: {
     borderColor: '#e8431a',

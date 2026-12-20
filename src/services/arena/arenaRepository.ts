@@ -3,8 +3,10 @@ import { isAxiosError } from 'axios';
 import { AppConfig } from '@config';
 import type {
   ArenaBracketDuty,
+  ArenaCampusCupPayload,
   ArenaEdition,
   ArenaFinalistsPayload,
+  ArenaGrandeFinalePayload,
   ArenaMatchView,
   ArenaMissionAttempt,
   ArenaMeResponse,
@@ -57,10 +59,14 @@ export async function fetchArenaMe(): Promise<ArenaMeResponse> {
   return data;
 }
 
-export async function registerArenaCampus(campusId: string): Promise<ArenaRegisterResponse> {
+export async function registerArenaCampus(
+  campusId: string,
+  options: { regulationConsent?: boolean } = {},
+): Promise<ArenaRegisterResponse> {
   try {
     const { data } = await apiClient.post<ArenaRegisterResponse>('/arena/register', {
       campus_id: campusId,
+      regulation_consent: options.regulationConsent === true ? true : undefined,
     });
     return data;
   } catch (error) {
@@ -80,7 +86,7 @@ export async function submitArenaDocument(reference: string): Promise<ArenaRegis
     });
     return data.registration;
   } catch (error) {
-    throw new Error(readApiErrorField(error, 'Le justificatif n’a pas été enregistré.'));
+    throw new Error(readApiErrorField(error, 'Le numéro étudiant n’a pas été enregistré.'));
   }
 }
 
@@ -138,13 +144,33 @@ export interface ArenaFinalistsResult {
   note: string | null;
 }
 
-/** Top 20 publié le vendredi ; 4xx/5xx = pas encore publié (note affichable). */
-export async function fetchArenaFinalists(): Promise<ArenaFinalistsResult> {
+/** Top 20 publié. Sans campus_id, l’API renvoie le premier campus de la vague. */
+export async function fetchArenaFinalists(campusId?: string): Promise<ArenaFinalistsResult> {
   try {
-    const { data } = await apiClient.get<ArenaFinalistsPayload>('/arena/finalists');
+    const { data } = await apiClient.get<ArenaFinalistsPayload>('/arena/finalists', {
+      params: campusId ? { campus_id: campusId } : undefined,
+    });
     return { payload: data, note: null };
   } catch (error) {
     return { payload: null, note: readApiErrorField(error, '') || null };
+  }
+}
+
+export async function fetchArenaCampusCup(): Promise<ArenaCampusCupPayload | null> {
+  try {
+    const { data } = await apiClient.get<ArenaCampusCupPayload>('/arena/campus-cup');
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchArenaGrandeFinale(): Promise<ArenaGrandeFinalePayload | null> {
+  try {
+    const { data } = await apiClient.get<ArenaGrandeFinalePayload>('/arena/grande-finale');
+    return data;
+  } catch {
+    return null;
   }
 }
 

@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import type { ArenaCampus } from '@app-types/arena.types';
@@ -23,6 +23,7 @@ export function ArenaCampusPicker({
     <View style={styles.list}>
       {campuses.map((campus) => {
         const selected = campus.id === selectedId;
+        const acronym = (campus.acronym || campus.code || '?').slice(0, 3).toUpperCase();
         return (
           <Pressable
             key={campus.id}
@@ -37,16 +38,25 @@ export function ArenaCampusPicker({
               disabled && styles.rowDisabled,
             ]}
           >
-            <View style={[styles.radio, selected && styles.radioSelected]}>
-              {selected ? <Feather name="check" size={14} color={Studio.text} /> : null}
-            </View>
+            {campus.logo_url ? (
+              <Image source={{ uri: campus.logo_url }} style={styles.logo} />
+            ) : (
+              <View style={[styles.logoFallback, selected && styles.logoFallbackSelected]}>
+                <Text style={styles.logoText}>{acronym}</Text>
+              </View>
+            )}
             <View style={styles.labelCol}>
               <Text style={[styles.name, selected && styles.nameSelected]}>
                 {arenaCampusDisplayName(campus)}
               </Text>
-              {campus.role === 'backup' ? (
-                <Text style={styles.hint}>Campus secours</Text>
-              ) : null}
+              <Text style={styles.hint}>
+                {[campus.acronym || campus.code, campus.city, campus.role === 'backup' ? 'Remplaçant' : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            </View>
+            <View style={[styles.radio, selected && styles.radioSelected]}>
+              {selected ? <Feather name="check" size={14} color={Studio.text} /> : null}
             </View>
           </Pressable>
         );
@@ -67,13 +77,26 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 14,
     backgroundColor: Studio.card,
-    minHeight: 56,
+    minHeight: 64,
   },
   rowSelected: {
     borderColor: Studio.gold,
     backgroundColor: Studio.goldSoft,
   },
   rowDisabled: { opacity: 0.6 },
+  logo: { width: 40, height: 40, borderRadius: 20, backgroundColor: Studio.chipIdle },
+  logoFallback: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Studio.chipIdle,
+    borderWidth: 1,
+    borderColor: Studio.border,
+  },
+  logoFallbackSelected: { borderColor: Studio.gold },
+  logoText: { fontSize: 11, fontWeight: '800', color: Studio.text },
   radio: {
     width: 22,
     height: 22,

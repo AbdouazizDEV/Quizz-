@@ -2,8 +2,22 @@ export interface ArenaCampus {
   id: string;
   code: string;
   name: string;
+  acronym?: string;
+  logo_url?: string | null;
+  city?: string | null;
+  wave?: number | null;
+  lifecycle_status?: string;
   role: 'priority' | 'backup' | string;
   prospect_order: number;
+  is_active?: boolean;
+}
+
+export interface ArenaEditionSettings {
+  registration_goal?: number;
+  verification_mode?: string;
+  require_regulation_consent?: boolean;
+  allow_player_campus_change?: boolean;
+  mission_requires_accepted_doc?: boolean;
 }
 
 export interface ArenaPeriodCampus {
@@ -94,6 +108,7 @@ export interface ArenaEdition {
   status: string;
   premium_expires_at: string;
   schedule: ArenaEditionSchedule;
+  settings?: ArenaEditionSettings;
   page_content?: ArenaPageContent;
   campuses: ArenaCampus[];
   periods: ArenaPeriod[];
@@ -103,13 +118,17 @@ export interface ArenaRegistrationCampus {
   id: string;
   code: string;
   name: string;
+  acronym?: string;
+  logo_url?: string | null;
 }
 
 export interface ArenaRegistration {
   status: string;
   document_status: string;
   document_submitted?: boolean;
+  student_number?: string | null;
   document_note?: string | null;
+  regulation_consented?: boolean;
   campus: ArenaRegistrationCampus;
   created_at: string;
 }
@@ -142,10 +161,46 @@ export interface ArenaFinalist {
   correct_time_ms?: number;
 }
 
+export interface ArenaFinalistCampus {
+  id: string;
+  name: string;
+  acronym: string;
+  logo_url: string | null;
+}
+
 export interface ArenaFinalistsPayload {
   period_id: string;
   published_at: string;
+  status?: 'provisional' | 'definitive';
+  appeal_until?: string | null;
+  format?: 'by_campus' | 'single';
+  selected_campus?: ArenaFinalistCampus | null;
+  campuses?: ArenaFinalistCampus[];
   finalists: ArenaFinalist[];
+}
+
+export interface ArenaCampusCupStanding {
+  rank: number;
+  campus_id: string;
+  campus_name: string;
+  acronym: string;
+  logo_url: string | null;
+  score: number;
+  finalists: number;
+}
+
+export interface ArenaCampusCupPayload {
+  formula: string;
+  formula_label: string;
+  standings: ArenaCampusCupStanding[];
+}
+
+export interface ArenaGrandeFinalePayload {
+  selection: string;
+  selection_label: string;
+  roster_count: number;
+  finalists: Array<{ rank: number; user_id: string; pseudonym: string; campus: string; score: number }>;
+  structure: Array<{ round: string; label: string; detail: string }>;
 }
 
 export interface ArenaMissionQuestion {
@@ -186,6 +241,7 @@ export interface ArenaMeResponse {
   registration: ArenaRegistration | null;
   visibility?: ArenaVisibilityNotice;
   partner_consent_at?: string | null;
+  settings?: ArenaEditionSettings;
 }
 
 export interface ArenaRegisterResponse {
