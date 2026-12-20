@@ -198,8 +198,17 @@ export interface ArenaCampusCupPayload {
 export interface ArenaGrandeFinalePayload {
   selection: string;
   selection_label: string;
+  published?: boolean;
+  published_at?: string | null;
   roster_count: number;
-  finalists: Array<{ rank: number; user_id: string; pseudonym: string; campus: string; score: number }>;
+  finalists: Array<{
+    rank: number;
+    user_id: string;
+    pseudonym: string;
+    campus: string;
+    score: number;
+    mode?: 'campus' | 'wildcard';
+  }>;
   structure: Array<{ round: string; label: string; detail: string }>;
 }
 

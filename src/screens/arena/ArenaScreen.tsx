@@ -677,14 +677,21 @@ export default function ArenaScreen() {
                     {grandeFinale.structure.map((round) => (
                       <Text key={round.round} style={styles.body}>{round.label} — {round.detail}</Text>
                     ))}
-                    {grandeFinale.finalists.map((row) => (
-                      <View key={row.user_id} style={styles.rankCard}>
-                        <Text style={styles.rank}>#{row.rank}</Text>
-                        <Text style={styles.rankName}>{row.pseudonym}</Text>
-                        <Text style={styles.lead}>{row.campus}</Text>
-                        <Text style={styles.rankScore}>{row.score}</Text>
-                      </View>
-                    ))}
+                    {grandeFinale.published && grandeFinale.finalists.length > 0 ? (
+                      grandeFinale.finalists.map((row) => (
+                        <View key={row.user_id} style={styles.rankCard}>
+                          <Text style={styles.rank}>#{row.rank}</Text>
+                          <Text style={styles.rankName}>{row.pseudonym}</Text>
+                          <Text style={styles.lead}>
+                            {row.campus}
+                            {row.mode === 'wildcard' ? ' · meilleur score' : ''}
+                          </Text>
+                          <Text style={styles.rankScore}>{row.score}</Text>
+                        </View>
+                      ))
+                    ) : (
+                      <Text style={styles.body}>Les 20 Grand Finalists seront annoncés après la Champions Week.</Text>
+                    )}
                   </>
                 ) : null}
               </View>
