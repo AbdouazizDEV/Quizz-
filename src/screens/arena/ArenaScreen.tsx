@@ -657,17 +657,21 @@ export default function ArenaScreen() {
                 ) : (
                   <Text style={styles.body}>{finalistsNote ?? content.finalistes.empty_note}</Text>
                 )}
-                {campusCup && campusCup.standings.length > 0 ? (
+                {campusCup ? (
                   <>
                     <Text style={styles.cardTitle}>Campus Cup</Text>
                     <Text style={styles.body}>{campusCup.formula_label}</Text>
-                    {campusCup.standings.map((row) => (
-                      <View key={row.campus_id} style={styles.rankCard}>
-                        <Text style={styles.rank}>#{row.rank}</Text>
-                        <Text style={styles.rankName}>{row.campus_name}</Text>
-                        <Text style={styles.rankScore}>{row.score}</Text>
-                      </View>
-                    ))}
+                    {campusCup.standings.length > 0 ? (
+                      campusCup.standings.map((row) => (
+                        <View key={row.campus_id} style={styles.rankCard}>
+                          <Text style={styles.rank}>#{row.rank}</Text>
+                          <Text style={styles.rankName}>{row.campus_name}</Text>
+                          <Text style={styles.rankScore}>{row.score}</Text>
+                        </View>
+                      ))
+                    ) : (
+                      <Text style={styles.body}>Le classement Campus Cup sera publié après contrôle de la Grande Finale.</Text>
+                    )}
                   </>
                 ) : null}
                 {grandeFinale ? (
